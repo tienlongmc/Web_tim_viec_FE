@@ -65,7 +65,7 @@ export const callUploadSingleFile = (file: any, folderType: string) => {
     url: "/api/v1/files/upload",
     data: bodyFormData,
     headers: {
-      "Content-Type": "multipart/form-data",
+      // "Content-Type": "multipart/form-data",
       folder_type: folderType,
     },
   });
