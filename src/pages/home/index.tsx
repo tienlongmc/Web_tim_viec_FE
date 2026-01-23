@@ -15,7 +15,7 @@ const HomePage = () => {
     const autoLogin = async () => {
       try {
         const res = await axios.get(`${BACKEND}/api/v1/auth/refresh`, {
-          withCredentials: true, // Gửi cookie kèm theo request
+          //withCredentials: true, // Gửi cookie kèm theo request
         });
 
         if (res.data.access_token) {
