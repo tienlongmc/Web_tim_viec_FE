@@ -1,0 +1,3 @@
+# Netlify: mọi đường dẫn không phải file tĩnh trả về index.html (ứng dụng một trang).
+# Cloudflare Pages tự làm việc này khi không có 404.html nên sẽ bỏ qua dòng dưới (chỉ in 1 cảnh báo, vô hại).
+/*  /index.html  200
