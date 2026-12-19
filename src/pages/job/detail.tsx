@@ -6,7 +6,7 @@ import { Alert, App, Breadcrumb, Button, Result, Skeleton, Tag } from "antd";
 import { CheckCircleFilled, ShareAltOutlined } from "@ant-design/icons";
 import { appliedQuery, errorMessage, errorStatus, jobDetailQuery, similarJobsQuery } from "@/config/queries";
 import { companyPath, formatDate, formatSalary, idFromSlug, isExpired, jobPath, stripHtml, timeAgo } from "@/config/format";
-import { CATEGORIES, getLocationLabel, labelOf, LEVELS, WORK_TYPES } from "@/config/job-options";
+import { CATEGORIES, getLocationLabel, labelOf, LEVELS, SKILLS, WORK_TYPES } from "@/config/job-options";
 import { backendFileUrl, ENV } from "@/config/env";
 import { BRAND } from "@/config/brand";
 import { useAppSelector } from "@/redux/hooks";
@@ -191,7 +191,7 @@ const ClientJobDetailPage = () => {
               <div className="chip-list" style={{ marginTop: 0 }}>
                 {job.skills.map((s) => (
                   <Link key={s} to={`/viec-lam?skills=${encodeURIComponent(s)}`}>
-                    <Tag color="green">{s}</Tag>
+                    <Tag color="green">{labelOf(SKILLS, s)}</Tag>
                   </Link>
                 ))}
               </div>

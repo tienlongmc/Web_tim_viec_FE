@@ -36,7 +36,7 @@ const JOB = makeJob(1, {
   salaryMin: 12_000_000,
   salaryMax: 18_000_000,
   experience: 2,
-  category: "ACCOUNTING",
+  category: "Kế toán",
   workType: "FULL_TIME",
 });
 const ROUTE = `/viec-lam/ke-toan-tong-hop-${JOB._id}`;
@@ -65,7 +65,7 @@ describe("Chi tiết việc làm", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Kế toán tổng hợp" })).toBeInTheDocument();
     expect(screen.getByText("12 - 18 triệu")).toBeInTheDocument();
     expect(screen.getByText("2 năm")).toBeInTheDocument();
-    expect(screen.getByText("Kế toán / Kiểm toán")).toBeInTheDocument();
+    expect(screen.getByText("Kế toán")).toBeInTheDocument();
     expect(screen.getByText("Thành thạo Excel")).toBeInTheDocument();
     expect(screen.getByText("Lương tháng 13")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Xem trang công ty/ })).toHaveAttribute("href", "/cong-ty/cong-ty-abc-64b0000000000000000000c1");

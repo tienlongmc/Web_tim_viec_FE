@@ -29,7 +29,13 @@ export const formatSalary = (job?: Pick<IJob, "salary" | "salaryMin" | "salaryMa
   return "Thỏa thuận";
 };
 
-export const timeAgo = (d?: string | Date | null) => (d ? dayjs(d).fromNow() : "");
+/** "3 ngày trước". Ngày ở tương lai (đồng hồ lệch, dữ liệu nhập tay) thì ghi "Vừa cập nhật". */
+export const timeAgo = (d?: string | Date | null) => {
+  if (!d) return "";
+  const t = dayjs(d);
+  if (!t.isValid()) return "";
+  return t.isAfter(dayjs()) ? "Vừa cập nhật" : t.fromNow();
+};
 export const formatDate = (d?: string | Date | null) => (d ? dayjs(d).format("DD/MM/YYYY") : "");
 
 export const isExpired = (job?: Pick<IJob, "endDate" | "isActive"> | null) =>

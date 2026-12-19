@@ -118,7 +118,7 @@ const InfoForm = ({ v2 }: { v2: boolean }) => {
     );
 
   return (
-    <Form form={form} layout="vertical" onFinish={save} className="profile-form" scrollToFirstError requiredMark="optional">
+    <Form form={form} layout="vertical" onFinish={save} className="profile-form" scrollToFirstError>
       {!v2 && <Alert type="info" showIcon message="Hệ thống hiện chỉ lưu được họ tên, tuổi và địa chỉ. Kỹ năng, kinh nghiệm và kho CV sẽ có khi máy chủ được nâng cấp." style={{ marginBottom: 16 }} />}
       {v2 && (
       <div className="profile-avatar">

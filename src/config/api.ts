@@ -15,6 +15,7 @@ import {
 } from "@/types/backend";
 import { http } from "./axios-customize";
 import { ENV } from "./env";
+import { setSessionHint } from "./token";
 
 /**
  * 
@@ -339,6 +340,8 @@ export const callFetchManagementStats = () => {
  * FE gọi /auth/refresh để lấy access token. `redirect` chỉ là đường dẫn nội bộ.
  */
 export const callGoogleLogin = (redirect = "/") => {
+  // khi quay lại từ Google, app phải thử khôi phục phiên bằng cookie
+  setSessionHint("1");
   const target = redirect.startsWith("/") && !redirect.startsWith("//") ? redirect : "/";
   window.location.href = `${ENV.BACKEND_URL}/api/v1/auth/google/login?redirect=${encodeURIComponent(target)}`;
 };

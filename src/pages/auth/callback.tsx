@@ -4,6 +4,7 @@ import { Button, Result } from "antd";
 import { useAppDispatch } from "@/redux/hooks";
 import { fetchAccount } from "@/redux/slice/accountSlide";
 import { safeRedirect } from "@/config/safe-redirect";
+import { setSessionHint } from "@/config/token";
 import Loading from "@/components/share/loading";
 import Seo from "@/components/share/seo";
 
@@ -21,6 +22,7 @@ const AuthCallbackPage = () => {
   useEffect(() => {
     // Xóa mọi tham số nhạy cảm khỏi thanh địa chỉ / lịch sử
     window.history.replaceState({}, document.title, window.location.pathname);
+    setSessionHint("1"); // backend vừa đặt cookie phiên => phải thử khôi phục
     dispatch(fetchAccount()).then((r) => {
       if (fetchAccount.fulfilled.match(r)) navigate(redirect, { replace: true });
       else setFailed(true);

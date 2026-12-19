@@ -10,6 +10,12 @@
  * Backend mới + cookie hoạt động => không lưu gì ngoài RAM.
  */
 const STORAGE_KEY = "access_token";
+/**
+ * Dấu hiệu "trình duyệt này có thể đang có phiên" (KHÔNG phải token, không nhạy cảm):
+ *   "1" = vừa đăng nhập / đang có phiên, "0" = đã đăng xuất hoặc lần trước không có phiên.
+ * Khách quay lại ("0") thì bỏ qua lời gọi /auth/refresh lúc mở app (đỡ 1 request lỗi 400 mỗi lần tải trang).
+ */
+const HINT_KEY = "session_hint";
 
 let accessToken: string | null = null;
 let persist = false;
@@ -78,11 +84,29 @@ export const readStoredToken = (): string | null => {
   }
 };
 
+export const getSessionHint = (): "1" | "0" | null => {
+  try {
+    const v = storage()?.getItem(HINT_KEY);
+    return v === "1" || v === "0" ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setSessionHint = (value: "1" | "0") => {
+  try {
+    storage()?.setItem(HINT_KEY, value);
+  } catch {
+    /* bỏ qua */
+  }
+};
+
 /** Đăng xuất / hết phiên: xóa token ở mọi nơi */
 export const clearAccessToken = () => {
   accessToken = null;
   persist = false;
   writeStored(null);
+  setSessionHint("0");
 };
 
 /**

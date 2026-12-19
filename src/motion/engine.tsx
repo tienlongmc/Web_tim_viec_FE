@@ -217,9 +217,24 @@ export function FxRunner({ effect, scope, deps, late }: RunnerProps) {
       prevDeps.current = deps;
       const mount = !changed;
       const info: FxInfo = { mount, late: late && mount, canIntro: !(late && mount) };
-      // matchMedia tự revert khi context của useGSAP revert
-      const mm = gsap.matchMedia(scope);
-      mm.add(MOTION_OK, () => fn.current(makeApi(contextSafe as Safe), info));
+      const safe = contextSafe as Safe;
+      let cancelled = false;
+      /**
+       * <Fx> thường nằm BÊN TRONG phần tử scope. React chạy layout effect của component con trước khi
+       * gắn ref cho phần tử cha, nên tại đây scope.current có thể chưa có. Lùi lại 1 microtask:
+       * lúc đó mọi ref của lần render này đã gắn xong, và vẫn TRƯỚC khi trình duyệt vẽ (không nháy).
+       * Bọc bằng contextSafe để animation tạo ra vẫn thuộc context và được revert khi unmount / đổi deps.
+       */
+      const start = safe(() => {
+        if (cancelled) return;
+        // matchMedia tự revert khi context của useGSAP revert
+        const mm = gsap.matchMedia(scope);
+        mm.add(MOTION_OK, () => fn.current(makeApi(safe), info));
+      });
+      queueMicrotask(start);
+      return () => {
+        cancelled = true;
+      };
     },
     { scope, dependencies: deps, revertOnUpdate: true }
   );

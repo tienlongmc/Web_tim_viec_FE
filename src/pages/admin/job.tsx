@@ -23,6 +23,8 @@ import { useNavigate } from "react-router-dom";
 import { fetchJob } from "@/redux/slice/jobSlide";
 import Access from "@/components/share/access";
 import { ALL_PERMISSIONS } from "@/config/permissions";
+import { formatSalary } from "@/config/format";
+import { LEVELS, labelOf } from "@/config/job-options";
 
 const JobPage = () => {
   const tableRef = useRef<ActionType>();
@@ -79,26 +81,20 @@ const JobPage = () => {
       title: "Mức lương",
       dataIndex: "salary",
       sorter: true,
-      render(dom, entity, index, action, schema) {
-        const str = "" + entity.salary;
-        return <>{str?.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} đ</>;
+      render(dom, entity) {
+        return <>{formatSalary(entity)}</>;
       },
     },
     {
       title: "Cấp bậc",
       dataIndex: "level",
+      render: (_dom, entity) => <>{labelOf(LEVELS, entity.level)}</>,
       renderFormItem: (item, props, form) => (
         <ProFormSelect
           showSearch={true}
           mode="multiple"
           allowClear={true}
-          valueEnum={{
-            INTERN: "Intern",
-            FRESHER: "Fresher",
-            JUNIOR: "Junior",
-            MIDDLE: "Middle",
-            SENIOR: "Senior",
-          }}
+          options={LEVELS}
           placeholder="Chọn cấp bậc"
           fieldProps={{
             filterOption: false,
@@ -120,7 +116,7 @@ const JobPage = () => {
         return (
           <>
             <Tag color={entity.isActive ? "lime" : "red"}>
-              {entity.isActive ? "Đang bật" : "Đã tắt"}
+              {entity.isActive ? "Đang tuyển" : "Tạm dừng"}
             </Tag>
           </>
         );

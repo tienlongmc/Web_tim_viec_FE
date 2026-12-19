@@ -8,12 +8,14 @@ import { BRAND } from "@/config/brand";
 import { CATEGORIES } from "@/config/job-options";
 import { filterToSearch } from "@/config/job-query";
 import { ENV } from "@/config/env";
+import { useIsV2 } from "@/config/backend";
 import { Fx } from "@/motion";
 
 const HOT_KEYWORDS = ["Kế toán", "Nhân viên kinh doanh", "Marketing", "ReactJS", "Java", "Chăm sóc khách hàng", "Thực tập"];
 
 const HomePage = () => {
   const navigate = useNavigate();
+  const isV2 = useIsV2();
   const heroRef = useRef<HTMLElement>(null);
   const catRef = useRef<HTMLElement>(null);
 
@@ -58,11 +60,13 @@ const HomePage = () => {
       <div className="site-container home-sections">
         <JobCard title="Việc làm mới nhất" />
 
+        {/* lọc theo ngành nghề cần backend mới */}
+        {isV2 && (
         <section ref={catRef}>
           <h2 className="section-title">Ngành nghề nổi bật</h2>
           <div className="category-grid">
             {CATEGORIES.slice(0, 12).map((c) => (
-              <Link key={c.value} to={`/viec-lam?cat=${c.value}`} className="category-card">
+              <Link key={c.value} to={`/viec-lam?${filterToSearch({ cat: [c.value] })}`} className="category-card">
                 {c.label}
               </Link>
             ))}
@@ -73,6 +77,7 @@ const HomePage = () => {
             }}
           </Fx>
         </section>
+        )}
 
         <JobCard title="Việc làm lương cao" sort="-salary" pageSize={6} moreLink="/viec-lam?sort=-salary" revealOnScroll />
 

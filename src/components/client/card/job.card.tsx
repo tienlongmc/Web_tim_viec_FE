@@ -37,7 +37,8 @@ const JobCard = ({ title = "Việc làm mới nhất", sort = "-updatedAt", page
         />
       )}
       {isPending ? (
-        <JobListSkeleton count={Math.min(pageSize, 6)} grid />
+        // khung chờ cao bằng danh sách thật => trang không nhảy khi dữ liệu về
+        <JobListSkeleton count={pageSize} grid />
       ) : jobs.length ? (
         <JobList jobs={jobs} grid revealOnScroll={revealOnScroll} />
       ) : (

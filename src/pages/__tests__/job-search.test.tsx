@@ -63,12 +63,12 @@ describe("Trang tìm việc", () => {
 
   it("đọc đủ bộ lọc từ URL (chia sẻ link giữ nguyên kết quả)", async () => {
     search.mockResolvedValue(page([makeJob(1)]) as never);
-    renderSearch("/viec-lam?loc=HANOI&cat=IT&type=REMOTE&exp=1-3&sort=-salary");
+    renderSearch(`/viec-lam?loc=HANOI&cat=${encodeURIComponent("IT phần mềm")}&type=REMOTE&exp=1-3&sort=-salary`);
     await screen.findByText("Việc làm số 1");
 
     const q = lastQuery();
     expect(q).toContain("location=HANOI");
-    expect(q).toContain("category=IT");
+    expect(q).toContain(`category=${encodeURIComponent("IT phần mềm")}`);
     expect(q).toContain("workType=REMOTE");
     expect(q).toContain("experience>=1");
     expect(q).toContain("sort=-salary");
@@ -107,7 +107,7 @@ describe("Trang tìm việc", () => {
   it("backend cũ: ẩn bộ lọc chưa hỗ trợ, tìm theo tên và chỉ lấy tin còn hạn", async () => {
     setCaps({ v2: false });
     search.mockResolvedValue(page([makeJob(1)]) as never);
-    renderSearch("/viec-lam?q=react&cat=IT");
+    renderSearch(`/viec-lam?q=react&cat=${encodeURIComponent("IT phần mềm")}`);
     await screen.findByText("Việc làm số 1");
 
     expect(screen.queryByText("Ngành nghề")).not.toBeInTheDocument();

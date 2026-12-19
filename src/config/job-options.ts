@@ -73,14 +73,32 @@ export const getLocationLabel = (value?: string) => {
   return LOCATIONS.find((l) => l.value === value)?.label ?? (value === "ALL" ? "Toàn quốc" : value);
 };
 
+/**
+ * Ngành nghề. Giá trị lưu ở backend chính là tên tiếng Việt (job.category là chuỗi tự do),
+ * nên tin cũ / dữ liệu nhập từ nơi khác vẫn hiển thị đúng dù danh sách này thay đổi.
+ * KHÔNG dùng dấu phẩy trong tên (dấu phẩy là ký tự ngăn cách nhiều giá trị trên URL và trong query).
+ */
 export const CATEGORIES: IOption[] = [
-  p("Công nghệ thông tin", "IT"), p("Kinh doanh / Bán hàng", "SALES"), p("Marketing / Truyền thông", "MARKETING"),
-  p("Kế toán / Kiểm toán", "ACCOUNTING"), p("Tài chính / Ngân hàng", "FINANCE"), p("Hành chính / Nhân sự", "HR"),
-  p("Chăm sóc khách hàng", "CUSTOMER_SERVICE"), p("Thiết kế / Sáng tạo", "DESIGN"), p("Kỹ thuật / Cơ khí", "ENGINEERING"),
-  p("Sản xuất / Vận hành", "MANUFACTURING"), p("Xây dựng / Kiến trúc", "CONSTRUCTION"), p("Giáo dục / Đào tạo", "EDUCATION"),
-  p("Y tế / Dược", "HEALTHCARE"), p("Logistics / Xuất nhập khẩu", "LOGISTICS"), p("Nhà hàng / Khách sạn / Du lịch", "HOSPITALITY"),
-  p("Luật / Pháp lý", "LEGAL"), p("Bất động sản", "REAL_ESTATE"), p("Khác", "OTHER"),
-];
+  "IT phần mềm",
+  "Kinh doanh",
+  "Marketing",
+  "Kế toán",
+  "Nhân sự",
+  "Thiết kế",
+  "Chăm sóc khách hàng",
+  "Tài chính / Ngân hàng",
+  "Hành chính / Văn phòng",
+  "Kỹ thuật / Cơ khí",
+  "Sản xuất / Vận hành",
+  "Xây dựng / Kiến trúc",
+  "Giáo dục / Đào tạo",
+  "Y tế / Dược",
+  "Logistics / Xuất nhập khẩu",
+  "Nhà hàng / Khách sạn / Du lịch",
+  "Luật / Pháp lý",
+  "Bất động sản",
+  "Khác",
+].map((name) => p(name, name));
 
 export const SKILLS: IOption[] = [
   "React.JS", "Vue.JS", "Angular", "Node.JS", "Nest.JS", "TypeScript", "JavaScript", "Java", "Spring Boot", "Python",

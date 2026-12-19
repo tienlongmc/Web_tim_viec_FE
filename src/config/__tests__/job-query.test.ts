@@ -10,8 +10,8 @@ const BS = String.fromCharCode(92);
 
 describe("bộ lọc tìm việc <-> URL", () => {
   it("đọc bộ lọc từ URL", () => {
-    const f = parseFilter(params("q=k%E1%BA%BF+to%C3%A1n&loc=HANOI,DANANG&cat=IT&level=SENIOR&salary=15-20&exp=1-3&sort=-salary&page=3"));
-    expect(f).toMatchObject({ q: "kế toán", loc: ["HANOI", "DANANG"], cat: ["IT"], level: ["SENIOR"], salary: "15-20", exp: "1-3", sort: "-salary", page: 3 });
+    const f = parseFilter(params("q=k%E1%BA%BF+to%C3%A1n&loc=HANOI,DANANG&cat=K%E1%BA%BF+to%C3%A1n&level=SENIOR&salary=15-20&exp=1-3&sort=-salary&page=3"));
+    expect(f).toMatchObject({ q: "kế toán", loc: ["HANOI", "DANANG"], cat: ["Kế toán"], level: ["SENIOR"], salary: "15-20", exp: "1-3", sort: "-salary", page: 3 });
   });
 
   it("ghi bộ lọc ra URL gọn (bỏ giá trị rỗng, mặc định) và đọc lại được y nguyên", () => {
@@ -28,12 +28,12 @@ describe("bộ lọc tìm việc <-> URL", () => {
 
 describe("buildJobQuery - backend mới", () => {
   it("gửi đủ tham số lọc theo hợp đồng API", () => {
-    const q = buildJobQuery({ q: "kế toán", loc: ["HANOI"], cat: ["ACCOUNTING"], skills: ["EXCEL"], level: ["JUNIOR"], type: ["FULL_TIME"], salary: "10-15", exp: "1-3", sort: "-salary", page: 2 }, true);
+    const q = buildJobQuery({ q: "kế toán", loc: ["HANOI"], cat: ["Kế toán"], skills: ["EXCEL"], level: ["JUNIOR"], type: ["FULL_TIME"], salary: "10-15", exp: "1-3", sort: "-salary", page: 2 }, true);
     expect(q).toContain("current=2");
     expect(q).toContain("pageSize=12");
     expect(q).toContain(`q=${encodeURIComponent("kế toán")}`);
     expect(q).toContain("location=HANOI");
-    expect(q).toContain("category=ACCOUNTING");
+    expect(q).toContain(`category=${encodeURIComponent("Kế toán")}`);
     expect(q).toContain("skills=EXCEL");
     expect(q).toContain("level=JUNIOR");
     expect(q).toContain("workType=FULL_TIME");
@@ -61,7 +61,7 @@ describe("buildJobQuery - backend mới", () => {
 
 describe("buildJobQuery - backend cũ (giảm cấp êm)", () => {
   it("tìm theo tên bằng regex đã escape, không gửi tham số backend cũ không hiểu", () => {
-    const q = buildJobQuery({ q: "C++ (senior)", cat: ["IT"], type: ["REMOTE"], exp: "1-3", salary: "negotiable", level: ["SENIOR"] }, false);
+    const q = buildJobQuery({ q: "C++ (senior)", cat: ["IT phần mềm"], type: ["REMOTE"], exp: "1-3", salary: "negotiable", level: ["SENIOR"] }, false);
     expect(q).toContain(`name=/${encodeURIComponent(["C", "+", "+ ", "(senior", ")"].join(BS))}/i`);
     expect(q).not.toMatch(/(^|&)q=/);
     expect(q).not.toContain("category=");
@@ -91,7 +91,7 @@ describe("containsParam", () => {
 
 describe("tiện ích hiển thị", () => {
   it("đếm bộ lọc đang bật theo khả năng backend", () => {
-    const f = { loc: ["HANOI"], cat: ["IT"], exp: "1-3", salary: "negotiable", type: ["REMOTE"] };
+    const f = { loc: ["HANOI"], cat: ["IT phần mềm"], exp: "1-3", salary: "negotiable", type: ["REMOTE"] };
     expect(countActiveFilters(f, true)).toBe(5);
     expect(countActiveFilters(f, false)).toBe(1);
   });

@@ -9,7 +9,18 @@ vi.mock("../backend", () => ({ ensureCaps: vi.fn() }));
 import { refreshAccessToken } from "../axios-customize";
 import { ensureCaps } from "../backend";
 import { establishSession, restoreSession } from "../session";
-import { clearAccessToken, getAccessToken, isJwtExpired, isTokenPersisted, readStoredToken, setAccessToken, setTokenPersistence, takeUrlToken } from "../token";
+import {
+  clearAccessToken,
+  getAccessToken,
+  getSessionHint,
+  isJwtExpired,
+  isTokenPersisted,
+  readStoredToken,
+  setAccessToken,
+  setSessionHint,
+  setTokenPersistence,
+  takeUrlToken,
+} from "../token";
 
 const refresh = vi.mocked(refreshAccessToken);
 const caps = vi.mocked(ensureCaps);
@@ -22,6 +33,7 @@ const stored = () => window.localStorage.getItem("access_token");
 
 beforeEach(() => {
   clearAccessToken();
+  window.localStorage.removeItem("session_hint"); // như người mới vào lần đầu
   window.history.replaceState({}, "", "/");
 });
 
@@ -163,5 +175,36 @@ describe("restoreSession (khi mở app)", () => {
     caps.mockResolvedValue({ v2: true });
     refresh.mockResolvedValue(null);
     expect(await restoreSession()).toBe(false);
+  });
+
+  it("khách quay lại (đã biết không có phiên): không gọi refresh nữa", async () => {
+    caps.mockResolvedValue({ v2: true });
+    refresh.mockResolvedValue(null);
+    expect(await restoreSession()).toBe(false); // lần đầu: thử 1 lần
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(getSessionHint()).toBe("0");
+
+    expect(await restoreSession()).toBe(false); // các lần sau: bỏ qua
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("đăng nhập đánh dấu có phiên, đăng xuất đánh dấu hết phiên", async () => {
+    caps.mockResolvedValue({ v2: true });
+    refresh.mockResolvedValue({ access_token: "x" });
+    await establishSession("token");
+    expect(getSessionHint()).toBe("1");
+    clearAccessToken();
+    expect(getSessionHint()).toBe("0");
+  });
+
+  it("sau khi đăng nhập ở tab khác (dấu hiệu = 1): tab này khôi phục phiên bằng cookie", async () => {
+    setSessionHint("1");
+    caps.mockResolvedValue({ v2: true });
+    refresh.mockImplementation(async () => {
+      setAccessToken("tu-cookie");
+      return { access_token: "tu-cookie" };
+    });
+    expect(await restoreSession()).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

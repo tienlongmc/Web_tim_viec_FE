@@ -21,6 +21,7 @@ import { ALL_PERMISSIONS } from "@/config/permissions";
 import { BRAND } from "@/config/brand";
 import { backendFileUrl } from "@/config/env";
 import { useIsCompact } from "@/hooks/use-media-query";
+import Seo from "@/components/share/seo";
 
 const { Content, Sider, Header } = Layout;
 
@@ -90,6 +91,7 @@ const LayoutAdmin = () => {
 
   return (
     <Layout style={{ minHeight: "100vh" }} className="layout-admin">
+      <Seo title="Quản trị" noindex />
       {!isCompact && (
         <Sider theme="light" collapsible collapsed={collapsed} onCollapse={setCollapsed} trigger={null} width={232}>
           {brand}

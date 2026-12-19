@@ -1,6 +1,6 @@
 import { refreshAccessToken } from "./axios-customize";
 import { ensureCaps } from "./backend";
-import { getAccessToken, isJwtExpired, readStoredToken, setAccessToken, setTokenPersistence, takeUrlToken } from "./token";
+import { getAccessToken, getSessionHint, isJwtExpired, readStoredToken, setAccessToken, setSessionHint, setTokenPersistence, takeUrlToken } from "./token";
 
 /**
  * Thiết lập / khôi phục phiên đăng nhập, chạy được với cả backend cũ lẫn mới.
@@ -15,6 +15,7 @@ export type SessionMode = "cookie" | "stored";
 /** Gọi ngay sau khi đăng nhập thành công, với access token backend vừa trả */
 export const establishSession = async (token: string): Promise<SessionMode> => {
   setAccessToken(token);
+  setSessionHint("1");
   const caps = await ensureCaps();
   if (!caps.v2) {
     setTokenPersistence(true);
@@ -46,19 +47,26 @@ export const restoreSession = async (): Promise<boolean> => {
     if (token) {
       setTokenPersistence(true);
       setAccessToken(token);
+      setSessionHint("1");
       return true;
     }
   }
 
+  // Khách đã biết chắc là không có phiên: không gọi refresh (đỡ 1 request lỗi mỗi lần mở trang)
+  if (getSessionHint() === "0" && !stored) return false;
+
   const refreshed = await refreshAccessToken();
   if (refreshed?.access_token) {
     setTokenPersistence(!caps.v2);
+    setSessionHint("1");
     return true;
   }
   if (stored) {
     setTokenPersistence(true);
     setAccessToken(stored);
+    setSessionHint("1");
     return true;
   }
+  setSessionHint("0");
   return false;
 };
