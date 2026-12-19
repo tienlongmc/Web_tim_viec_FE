@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Col, Row, Skeleton, Statistic } from "antd";
+import { Alert, Button, Card, Col, Empty, Row, Skeleton, Statistic } from "antd";
 import CountUp from "react-countup";
 import { callFetchManagementStats } from "@/config/api";
 import { errorMessage, unwrap } from "@/config/queries";
@@ -45,6 +45,8 @@ const DashboardPage = () => {
     );
 
   const cards = CARDS.filter((c) => typeof data?.[c.key] === "number");
+  // backend cũ không trả số liệu cho trang này
+  if (!cards.length) return <Empty description="Chưa có số liệu tổng quan" />;
   return (
     <Row gutter={[16, 16]}>
       {cards.map((c) => (

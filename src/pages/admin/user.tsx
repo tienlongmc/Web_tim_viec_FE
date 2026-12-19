@@ -8,7 +8,9 @@ import { Button, Popconfirm, Space, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeleteUser } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import ModalUser from "@/components/admin/user/modal.user";
 import ViewDetailUser from "@/components/admin/user/view.user";
 import Access from "@/components/share/access";
@@ -52,7 +54,8 @@ const UserPage = () => {
             width: 250,
             render: (text, record, index, action) => {
                 return (
-                    <a href="#" onClick={() => {
+                    <a href="#" onClick={(e) => {
+                        e.preventDefault(); // không nhảy về đầu trang, không thêm "#" vào địa chỉ
                         setOpenViewDetail(true);
                         setDataInit(record);
                     }}>
@@ -127,8 +130,8 @@ const UserPage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa user"}
-                            description={"Bạn có chắc chắn muốn xóa user này ?"}
+                            title={"Xác nhận xóa người dùng"}
+                            description={"Bạn có chắc chắn muốn xóa người dùng này?"}
                             onConfirm={() => handleDeleteUser(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -151,10 +154,11 @@ const UserPage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
-        if (clone.email) clone.email = `/${clone.email}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (clone.email) clone.email = containsValue(clone.email, v2);
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {

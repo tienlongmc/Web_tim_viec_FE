@@ -14,6 +14,7 @@ import {
   IJobSuggest,
 } from "@/types/backend";
 import { http } from "./axios-customize";
+import { getCaps } from "./backend";
 import { ENV } from "./env";
 import { setSessionHint } from "./token";
 
@@ -122,11 +123,25 @@ export const callFetchCompanyById = (id: string) => {
  * 
 Module User
  */
-export const callCreateUser = (user: IUser) => {
-  return http.post<IBackendRes<IUser>>("/api/v1/users", { ...user });
+/** Dữ liệu quản trị gửi khi tạo / sửa người dùng (role là mã vai trò; company null = gỡ khỏi công ty) */
+export interface IUserPayload {
+  name: string;
+  email: string;
+  password?: string;
+  age?: number;
+  gender?: string;
+  address?: string;
+  role?: string;
+  company?: { _id: string; name: string } | null;
+}
+
+/** Backend cũ chỉ có POST /users/post_user; backend mới dùng POST /users */
+export const callCreateUser = (user: IUserPayload) => {
+  const path = getCaps()?.v2 === false ? "/api/v1/users/post_user" : "/api/v1/users";
+  return http.post<IBackendRes<IUser>>(path, { ...user });
 };
 
-export const callUpdateUser = (user: IUser, id: string) => {
+export const callUpdateUser = (user: IUserPayload, id: string) => {
   return http.patch<IBackendRes<IUser>>(`/api/v1/users/${id}`, { ...user });
 };
 

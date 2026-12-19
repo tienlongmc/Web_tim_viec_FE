@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildJobQuery, containsParam, countActiveFilters, filterToSearch, parseFilter } from "../job-query";
+import { buildJobQuery, containsParam, containsValue, countActiveFilters, filterToSearch, parseFilter } from "../job-query";
+import { stringifyQuery } from "../qs";
 import { expandLocations, LOCATIONS } from "../job-options";
 import { convertSlug } from "../utils";
 import { formatSalary, idFromSlug, jobPath } from "../format";
@@ -86,6 +87,16 @@ describe("containsParam", () => {
   });
   it("backend cũ: escape ký tự đặc biệt", () => {
     expect(decodeURIComponent(containsParam("name", "a.b*c", false))).toBe(`name=/a${BS}.b${BS}*c/i`);
+  });
+  it("containsValue (bảng quản trị): cùng quy tắc, chưa mã hóa URL, nhận cả số", () => {
+    expect(containsValue("C++", false)).toBe(`/C${BS}+${BS}+/i`);
+    expect(containsValue("C++", true)).toBe("/C/i");
+    expect(containsValue("  Kế toán & Thuế ", true)).toBe("/Kế toán & Thuế/i");
+    expect(containsValue(15000000 as unknown as string, true)).toBe("/15000000/i");
+    // ghép vào query: stringifyQuery mới là nơi mã hóa
+    expect(stringifyQuery({ current: 1, name: containsValue("A&B", true), level: ["JUNIOR", "SENIOR"], empty: "", none: undefined })).toBe(
+      "current=1&name=%2FA%26B%2Fi&level=JUNIOR%2CSENIOR",
+    );
   });
 });
 

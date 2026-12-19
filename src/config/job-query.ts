@@ -87,13 +87,16 @@ const isValidRegex = (source: string) => {
  *    (ví dụ "C++", "(abc") thì bỏ ký tự đặc biệt đi.
  *  - Backend cũ dùng thẳng regex => frontend phải escape ký tự đặc biệt.
  */
-export const containsParam = (field: string, keyword: string, v2: boolean) => {
-  const raw = keyword.trim();
-  let source: string;
-  if (v2) source = isValidRegex(raw) ? raw : raw.replace(REGEX_SPECIAL, " ").trim();
-  else source = raw.replace(REGEX_SPECIAL, "\\$&");
-  return `${field}=/${enc(source)}/i`;
+const containsSource = (keyword: string, v2: boolean) => {
+  const raw = String(keyword).trim();
+  if (v2) return isValidRegex(raw) ? raw : raw.replace(REGEX_SPECIAL, " ").trim();
+  return raw.replace(REGEX_SPECIAL, "\\$&");
 };
+
+export const containsParam = (field: string, keyword: string, v2: boolean) => `${field}=/${enc(containsSource(keyword, v2))}/i`;
+
+/** Như containsParam nhưng chỉ trả phần giá trị "/từ khóa/i" CHƯA mã hóa URL (cho nơi tự ghép query bằng stringifyQuery) */
+export const containsValue = (keyword: string, v2: boolean) => `/${containsSource(keyword, v2)}/i`;
 
 const today = () => new Date().toISOString().slice(0, 10);
 

@@ -7,7 +7,9 @@ import { Button, Popconfirm, Space, Tag, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeleteRole } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import { fetchRole, fetchRoleById } from "@/redux/slice/roleSlide";
 import ModalRole from "@/components/admin/role/modal.role";
 import { ALL_PERMISSIONS } from "@/config/permissions";
@@ -126,8 +128,8 @@ const RolePage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa role"}
-                            description={"Bạn có chắc chắn muốn xóa role này ?"}
+                            title={"Xác nhận xóa vai trò"}
+                            description={"Bạn có chắc chắn muốn xóa vai trò này?"}
                             onConfirm={() => handleDeleteRole(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -150,9 +152,10 @@ const RolePage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {

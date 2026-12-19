@@ -9,7 +9,9 @@ import { Button, Popconfirm, Space, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeleteCompany } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import Access from "@/components/share/access";
 import { ALL_PERMISSIONS } from "@/config/permissions";
 
@@ -136,8 +138,8 @@ const CompanyPage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa company"}
-                            description={"Bạn có chắc chắn muốn xóa company này ?"}
+                            title={"Xác nhận xóa công ty"}
+                            description={"Bạn có chắc chắn muốn xóa công ty này?"}
                             onConfirm={() => handleDeleteCompany(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -160,10 +162,11 @@ const CompanyPage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
-        if (clone.address) clone.address = `/${clone.address}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (clone.address) clone.address = containsValue(clone.address, v2);
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {

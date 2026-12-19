@@ -18,7 +18,9 @@ import {
 import { useRef } from "react";
 import dayjs from "dayjs";
 import { callDeleteJob } from "@/config/api";
-import queryString from "query-string";
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import { useNavigate } from "react-router-dom";
 import { fetchJob } from "@/redux/slice/jobSlide";
 import Access from "@/components/share/access";
@@ -188,13 +190,14 @@ const JobPage = () => {
 
   const buildQuery = (params: any, sort: any, filter: any) => {
     const clone = { ...params };
-    if (clone.name) clone.name = `/${clone.name}/i`;
-    if (clone.salary) clone.salary = `/${clone.salary}/i`;
+    const v2 = getCaps()?.v2 === true;
+    if (clone.name) clone.name = containsValue(clone.name, v2);
+    if (clone.salary) clone.salary = containsValue(clone.salary, v2);
     if (clone?.level?.length) {
       clone.level = clone.level.join(",");
     }
 
-    let temp = queryString.stringify(clone);
+    let temp = stringifyQuery(clone);
 
     let sortBy = "";
     if (sort && sort.name) {
@@ -263,7 +266,7 @@ const JobPage = () => {
               <Button
                 icon={<PlusOutlined />}
                 type="primary"
-                onClick={() => navigate("upsert")}
+                onClick={() => navigate("/admin/job/upsert")}
               >
                 Thêm mới
               </Button>

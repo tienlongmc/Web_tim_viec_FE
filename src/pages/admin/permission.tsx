@@ -7,7 +7,9 @@ import { Button, Popconfirm, Space, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeletePermission } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import { fetchPermission } from "@/redux/slice/permissionSlide";
 import ViewDetailPermission from "@/components/admin/permission/view.permission";
 import ModalPermission from "@/components/admin/permission/modal.permission";
@@ -53,7 +55,8 @@ const PermissionPage = () => {
             width: 250,
             render: (text, record, index, action) => {
                 return (
-                    <a href="#" onClick={() => {
+                    <a href="#" onClick={(e) => {
+                        e.preventDefault(); // không nhảy về đầu trang, không thêm "#" vào địa chỉ
                         setOpenViewDetail(true);
                         setDataInit(record);
                     }}>
@@ -69,7 +72,7 @@ const PermissionPage = () => {
             sorter: true,
         },
         {
-            title: 'API',
+            title: 'Đường dẫn API',
             dataIndex: 'apiPath',
             sorter: true,
         },
@@ -84,7 +87,7 @@ const PermissionPage = () => {
             },
         },
         {
-            title: 'Module',
+            title: 'Nhóm chức năng',
             dataIndex: 'module',
             sorter: true,
         },
@@ -141,8 +144,8 @@ const PermissionPage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa permission"}
-                            description={"Bạn có chắc chắn muốn xóa permission này ?"}
+                            title={"Xác nhận xóa quyền hạn"}
+                            description={"Bạn có chắc chắn muốn xóa quyền hạn này?"}
                             onConfirm={() => handleDeletePermission(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -165,13 +168,14 @@ const PermissionPage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
-        if (clone.apiPath) clone.apiPath = `/${clone.apiPath}/i`;
-        if (clone.method) clone.method = `/${clone.method}/i`;
-        if (clone.module) clone.module = `/${clone.module}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (clone.apiPath) clone.apiPath = containsValue(clone.apiPath, v2);
+        if (clone.method) clone.method = containsValue(clone.method, v2);
+        if (clone.module) clone.module = containsValue(clone.module, v2);
 
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {

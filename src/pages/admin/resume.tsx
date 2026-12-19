@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Tag } from "antd";
 import { ActionType, ProColumns, ProFormSelect } from "@ant-design/pro-components";
 import dayjs from "dayjs";
-import queryString from "query-string";
+import { stringifyQuery } from "@/config/qs";
 import DataTable from "@/components/client/data-table";
 import ViewDetailResume, { RESUME_STATUS_OPTIONS } from "@/components/admin/resume/view.resume";
 import Access from "@/components/share/access";
@@ -93,7 +93,7 @@ const ResumePage = () => {
       if (sort?.[key]) sortBy = sort[key] === "ascend" ? `sort=${key}` : `sort=-${key}`;
     }
     // populate tên vị trí + công ty; KHÔNG có dấu cách trong fields (aqp tách theo dấu phẩy)
-    return `${queryString.stringify(clone)}&${sortBy}&populate=companyId,jobId&fields=companyId._id,companyId.name,companyId.logo,jobId._id,jobId.name`;
+    return `${stringifyQuery(clone)}&${sortBy}&populate=companyId,jobId&fields=companyId._id,companyId.name,companyId.logo,jobId._id,jobId.name`;
   };
 
   return (

@@ -11,7 +11,9 @@ export interface DebounceSelectProps<ValueType = any>
 
 export function DebounceSelect<
     ValueType extends { key?: string; label: React.ReactNode; value: string | number } = any,
->({ fetchOptions, debounceTimeout = 800, value, ...props }: DebounceSelectProps<ValueType>) {
+>({ fetchOptions, debounceTimeout = 800, ...props }: DebounceSelectProps<ValueType>) {
+    // `value` / `onChange` do Form.Item đưa vào nằm trong props và được chuyển tiếp xuống Select:
+    // ô chọn hiện đúng giá trị đang có của form (trước đây `value` bị bỏ nên ô luôn trống khi sửa).
     const [fetching, setFetching] = useState(false);
     const [options, setOptions] = useState<ValueType[]>([]);
     const fetchRef = useRef(0);
