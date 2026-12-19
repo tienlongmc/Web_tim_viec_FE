@@ -1,0 +1,15 @@
+# Bản mặc định. Khi build, scripts/generate-sitemap.mjs ghi đè file này trong dist/
+# và thêm dòng "Sitemap: <VITE_FRONTEND_URL>/sitemap.xml".
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /quen-mat-khau
+Disallow: /auth/
+Disallow: /ho-so
+Disallow: /viec-da-luu
+Disallow: /viec-da-ung-tuyen
+Disallow: /chat/
+Disallow: /listchat
+Disallow: /call/
