@@ -1,176 +1,142 @@
-// ChatPage.tsx
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-
-import {
-  Channel as ChannelUI,
-  ChannelHeader,
-  Chat,
-  MessageInput,
-  MessageList,
-  Thread,
-  Window,
-} from "stream-chat-react";
-
-import {
-  StreamChat,
-  Channel as StreamChannel,
-  UserResponse,
-} from "stream-chat";
-
-import toast from "react-hot-toast";
+import { Channel as ChannelUI, ChannelHeader, Chat, MessageInput, MessageList, Thread, Window } from "stream-chat-react";
+import { StreamChat } from "stream-chat";
+import type { Channel as StreamChannel } from "stream-chat";
+import { App, Button, Result } from "antd";
+import { ArrowLeftOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import { useAppSelector } from "@/redux/hooks";
 import { callChatToken } from "@/config/api";
-import { VideoCameraOutlined } from "@ant-design/icons";
+import { backendFileUrl, ENV } from "@/config/env";
 import ChatLoader from "@/components/ChatLoader";
+import Seo from "@/components/share/seo";
 import "stream-chat-react/dist/css/v2/index.css";
 
-const STREAM_API_KEY = import.meta.env.VITE_STREAM_KEY;
+type Status = "connecting" | "ready" | "error";
 
 const ChatPage = () => {
-  const { id: targetUserIdParam } = useParams<{ id: string }>();
-
-  const [chatClient, setChatClient] = useState<StreamChat | null>(null);
+  const { id: targetUserId = "" } = useParams<{ id: string }>();
+  const { message } = App.useApp();
+  const authUser = useAppSelector((s) => s.account.user);
+  const [client, setClient] = useState<StreamChat | null>(null);
   const [channel, setChannel] = useState<StreamChannel | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<Status>("connecting");
 
-  const authUser = useAppSelector((state) => state.account.user);
-
-  const { data: tokenData } = useQuery({
-    queryKey: ["streamToken"],
+  const { data: token, isError: tokenError } = useQuery({
+    queryKey: ["me", "stream-token"],
     queryFn: callChatToken,
+    enabled: !!ENV.STREAM_KEY && !!authUser._id,
+    staleTime: 10 * 60_000,
   });
 
-  const streamToken = tokenData;
-
-  const targetUserId = useMemo(
-    () => targetUserIdParam ?? "",
-    [targetUserIdParam]
-  );
-
   useEffect(() => {
-    let isMounted = true;
-    let client: StreamChat | null = null;
-    let currChannel: StreamChannel | null = null;
+    if (!ENV.STREAM_KEY || !authUser._id || !targetUserId || !token) return;
+    let active = true;
+    let current: StreamChannel | null = null;
+    const chat = StreamChat.getInstance(ENV.STREAM_KEY);
+    setStatus("connecting");
 
-    const initChat = async () => {
+    (async () => {
       try {
-        if (!authUser?._id || !streamToken || !targetUserId) return;
-        if (!STREAM_API_KEY) {
-          toast.error(
-            "Thiếu STREAM_API_KEY. Vui lòng cấu hình biến môi trường VITE_STREAM_API_KEY."
+        if (chat.userID !== authUser._id) {
+          if (chat.userID) await chat.disconnectUser();
+          await chat.connectUser(
+            { id: authUser._id, name: authUser.name, image: backendFileUrl("avatar", authUser.avatar) || undefined },
+            token
           );
-          return;
         }
-
-        client = StreamChat.getInstance(STREAM_API_KEY);
-
-        await client.connectUser(
-          {
-            id: authUser._id,
-            name: authUser.name,
-            image: authUser.avatar,
-          },
-          streamToken as string
-        );
-
         const channelId = [authUser._id, targetUserId].sort().join("-");
-        currChannel = client.channel("messaging", channelId, {
-          members: [authUser._id, targetUserId],
-        });
-
-        await currChannel.watch();
-
-        if (!isMounted) return;
-        setChatClient(client);
-        setChannel(currChannel);
-      } catch (error) {
-        console.error("Error initializing chat:", error);
-        toast.error("Không thể kết nối chat. Vui lòng thử lại.");
-      } finally {
-        if (isMounted) setLoading(false);
+        current = chat.channel("messaging", channelId, { members: [authUser._id, targetUserId] });
+        await current.watch();
+        if (!active) return;
+        setClient(chat);
+        setChannel(current);
+        setStatus("ready");
+      } catch (err) {
+        console.error("[chat]", err);
+        if (active) setStatus("error");
       }
-    };
-
-    initChat();
+    })();
 
     return () => {
-      isMounted = false;
-      (async () => {
-        try {
-          await currChannel?.stopWatching();
-        } catch {}
-      })();
+      active = false;
+      current?.stopWatching().catch(() => undefined);
     };
-  }, [
-    authUser?._id,
-    authUser?.name,
-    authUser?.avatar,
-    streamToken,
-    targetUserId,
-  ]);
+  }, [authUser._id, authUser.name, authUser.avatar, token, targetUserId]);
 
-  const handleVideoCall = () => {
-    if (!channel || !chatClient) return;
+  // rời trang chat: ngắt kết nối để không giữ websocket
+  useEffect(
+    () => () => {
+      if (ENV.STREAM_KEY) StreamChat.getInstance(ENV.STREAM_KEY).disconnectUser().catch(() => undefined);
+    },
+    []
+  );
 
-    if (
-      chatClient?.wsConnection?.isHealthy === false ||
-      chatClient?.userID == null
-    ) {
-      toast.error("Kết nối chat đã ngắt, vui lòng tải lại trang.");
+  const startVideoCall = async () => {
+    if (!channel || !client) return;
+    if (client.wsConnection?.isHealthy === false || !client.userID) {
+      message.error("Kết nối chat đã ngắt, vui lòng tải lại trang.");
       return;
     }
-
     const callUrl = `${window.location.origin}/call/${channel.id}`;
-    channel.sendMessage({
-      text: `I've started a video call. Join me here: ${callUrl}`,
-    });
-    toast.success("Đã gửi link gọi video!");
+    try {
+      await channel.sendMessage({ text: `Mình vừa mở cuộc gọi video, tham gia tại: ${callUrl}` });
+      message.success("Đã gửi link gọi video");
+    } catch {
+      message.error("Không gửi được link gọi video");
+    }
   };
 
-  if (loading || !chatClient || !channel) {
-    return <ChatLoader />;
-  }
+  const back = (
+    <Link to="/listchat">
+      <Button type="primary">Về danh sách tin nhắn</Button>
+    </Link>
+  );
+
+  if (!ENV.STREAM_KEY)
+    return <Result status="info" title="Tính năng nhắn tin chưa được bật" subTitle="Quản trị viên chưa cấu hình dịch vụ chat." extra={back} />;
+  if (tokenError || status === "error")
+    return (
+      <Result
+        status="warning"
+        title="Không kết nối được chat"
+        subTitle="Vui lòng kiểm tra mạng rồi thử lại."
+        extra={[
+          <Button key="r" onClick={() => window.location.reload()}>
+            Thử lại
+          </Button>,
+          <span key="b">{back}</span>,
+        ]}
+      />
+    );
+  if (status !== "ready" || !client || !channel) return <ChatLoader />;
 
   return (
-    <div className="h-full">
-      <Chat client={chatClient}>
-        <ChannelUI channel={channel}>
-          <div className="w-full" style={{ height: "39rem", width: "100%" }}>
-            <div
-              className="p-3 border-b flex items-center justify-end max-w-7xl mx-auto w-full absolute top-0"
-              style={{ position: "relative" }}
-            >
-              <button
-                style={{
-                  position: "absolute",
-                  width: "60px",
-                  top: "10px",
-                  right: "30px",
-                  color: "white",
-                  padding: "6px 12px",
-                  borderRadius: "15px",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-                onClick={handleVideoCall}
-                className="btn btn-success btn-sm text-white"
-              >
-                <VideoCameraOutlined
-                  style={{ fontSize: 20, color: "#1677ff" }}
-                />
-              </button>
-            </div>
+    <div className="site-container chat-page">
+      <Seo title="Trò chuyện" noindex />
+      <div className="chat-page__bar">
+        <Link to="/listchat" aria-label="Về danh sách tin nhắn">
+          <Button type="text" icon={<ArrowLeftOutlined />}>
+            Tin nhắn
+          </Button>
+        </Link>
+        <Button icon={<VideoCameraOutlined />} onClick={startVideoCall}>
+          Gọi video
+        </Button>
+      </div>
+      <div className="chat-page__body card">
+        <Chat client={client}>
+          <ChannelUI channel={channel}>
             <Window>
               <ChannelHeader />
               <MessageList />
               <MessageInput focus />
             </Window>
-          </div>
-          <Thread />
-        </ChannelUI>
-      </Chat>
+            <Thread />
+          </ChannelUI>
+        </Chat>
+      </div>
     </div>
   );
 };

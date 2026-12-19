@@ -1,247 +1,176 @@
-import { useState, useEffect } from "react";
-import {
-  CodeOutlined,
-  ContactsOutlined,
-  DashOutlined,
-  LogoutOutlined,
-  MenuFoldOutlined,
-  RiseOutlined,
-  TwitterOutlined,
-  WechatFilled,
-} from "@ant-design/icons";
-import {
-  Avatar,
-  Drawer,
-  Dropdown,
-  Flex,
-  MenuProps,
-  Space,
-  message,
-} from "antd";
-import { Menu, ConfigProvider } from "antd";
-import styles from "@/styles/client.module.scss";
-import { isMobile } from "react-device-detect";
-import { FaReact } from "react-icons/fa";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { App, Avatar, Button, Drawer, Dropdown } from "antd";
+import type { MenuProps } from "antd";
+import { DownOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { callLogout } from "@/config/api";
-import { setLogoutAction, setUserLoginInfo } from "@/redux/slice/accountSlide";
-import ManageAccount from "./modal/manage.account";
-import { jwtDecode } from "jwt-decode";
-import Cookies from "js-cookie";
+import { setLogoutAction } from "@/redux/slice/accountSlide";
+import { BRAND } from "@/config/brand";
+import { canAccessAdmin } from "@/config/roles";
+import { backendFileUrl, ENV } from "@/config/env";
+import { Fx } from "@/motion";
 
-const Header = (props: any) => {
+const NAV = [
+  { to: "/viec-lam", label: "Việc làm" },
+  { to: "/cong-ty", label: "Công ty" },
+];
+
+const Header = () => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-
-  const isAuthenticated = useAppSelector(
-    (state) => state.account.isAuthenticated
-  );
-  const user = useAppSelector((state) => state.account.user);
-  const [openMobileMenu, setOpenMobileMenu] = useState<boolean>(false);
-  // console.log("ussername header: ", user);
-  const [current, setCurrent] = useState("home");
   const location = useLocation();
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
+  const { message } = App.useApp();
+  const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const isLoading = useAppSelector((s) => s.account.isLoading);
+  const user = useAppSelector((s) => s.account.user);
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const isStaff = isAuthenticated && canAccessAdmin(user.role);
+  const here = location.pathname + location.search;
+  const loginHref = here === "/" ? "/login" : `/login?callback=${encodeURIComponent(here)}`;
 
-  const [openMangeAccount, setOpenManageAccount] = useState<boolean>(false);
-  // useEffect(()=>{
-  //     const urlParams  = new URLSearchParams(window.location.search);
-  //     const token = urlParams.get("token");
-  //     if(token){
-  //     localStorage.setItem("jwtToken",token);
-  //     window.location.href = "http://localhost:3000";
-  //     }
-  // },[]);
-  // useEffect(() => {
-  //     setCurrent(location.pathname);
-  // }, [location])
-
+  // đổ bóng khi đã cuộn (1 listener thụ động, chỉ đổi state khi vượt ngưỡng)
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const token = urlParams.get("token");
-
-    if (token) {
-      // Lưu token vào localStorage hoặc cookie
-      // localStorage.setItem("token", token);
-      localStorage.setItem("access_token", token);
-      Cookies.set("refresh_token", token, { expires: 5 / 1440 });
-
-      // Gửi token lên server để lấy thông tin user
-      fetchUser(token);
-
-      // Xóa token khỏi URL để tránh bị lộ
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  let avt = "";
-  const fetchUser = (token: string) => {
-    try {
-      // console.log("User info từ JWT1:");
-      const decoded: any = jwtDecode(token); // Giải mã token
-      // console.log("User info từ JWT2:");
-      if (!decoded) throw new Error("Không giải mã được token!");
 
-      console.log("User info từ JWT3:", decoded);
-      setAvatar(decoded.avatar);
-      // Cập nhật Redux hoặc state với thông tin user từ token
-      dispatch(setUserLoginInfo(decoded));
-    } catch (error) {
-      console.error("Lỗi khi giải mã token:", error);
-    }
-  };
-
-  const items: MenuProps["items"] = [
-    {
-      label: <Link to={"/"}>Trang Chủ</Link>,
-      key: "/",
-      icon: <TwitterOutlined />,
-    },
-    {
-      label: <Link to={"/job"}>Việc Làm IT</Link>,
-      key: "/job",
-      icon: <CodeOutlined />,
-    },
-    {
-      label: <Link to={"/company"}>Top Công ty IT</Link>,
-      key: "/company",
-      icon: <RiseOutlined />,
-    },
-    {
-      label: <Link to={"/listchat"}>Nhắn tin</Link>,
-      key: "/listchat",
-      icon: <WechatFilled />,
-    },
-  ];
-
-  const onClick: MenuProps["onClick"] = (e) => {
-    setCurrent(e.key);
-  };
+  // đổi trang thì đóng menu mobile
+  useEffect(() => setOpen(false), [location.pathname]);
 
   const handleLogout = async () => {
-    const res = await callLogout();
-    if (res && res.data) {
-      dispatch(setLogoutAction({}));
-      message.success("Đăng xuất thành công");
-      navigate("/");
-    }
+    await callLogout(); // dù BE lỗi vẫn xóa phiên phía FE
+    dispatch(setLogoutAction({ manual: true }));
+    message.success("Đã đăng xuất");
+    setOpen(false);
+    navigate("/");
   };
 
-  const itemsDropdown = [
-    {
-      label: (
-        <label
-          style={{ cursor: "pointer" }}
-          onClick={() => setOpenManageAccount(true)}
-        >
-          Quản lý tài khoản
-        </label>
-      ),
-      key: "manage-account",
-      icon: <ContactsOutlined />,
-    },
-    {
-      label: <Link to={"/admin"}>Trang Quản Trị</Link>,
-      key: "admin",
-      icon: <DashOutlined />,
-    },
-    {
-      label: (
-        <label style={{ cursor: "pointer" }} onClick={() => handleLogout()}>
-          Đăng xuất
-        </label>
-      ),
-      key: "logout",
-      icon: <LogoutOutlined />,
-    },
+  const accountLinks = [
+    { to: "/ho-so", label: "Hồ sơ của tôi" },
+    { to: "/viec-da-luu", label: "Việc đã lưu" },
+    { to: "/viec-da-ung-tuyen", label: "Việc đã ứng tuyển" },
+    ...(ENV.STREAM_KEY ? [{ to: "/listchat", label: "Tin nhắn" }] : []),
+    ...(isStaff ? [{ to: "/admin", label: "Trang quản trị" }] : []),
   ];
 
-  const itemsMobiles = [...items, ...itemsDropdown];
+  const dropdown: MenuProps["items"] = [
+    ...accountLinks.map((l) => ({ key: l.to, label: <Link to={l.to}>{l.label}</Link> })),
+    { type: "divider" as const },
+    { key: "logout", label: "Đăng xuất", onClick: handleLogout },
+  ];
+
+  const avatar = (
+    <Avatar size="small" src={backendFileUrl("avatar", user.avatar) || undefined} style={{ background: "var(--brand)" }}>
+      {user?.name?.trim()?.slice(0, 1)?.toUpperCase() || <UserOutlined />}
+    </Avatar>
+  );
 
   return (
-    <>
-      <div className={styles["header-section"]}>
-        <div className={styles["container"]}>
-          {!isMobile ? (
-            <div style={{ display: "flex", gap: 30 }}>
-              <div className={styles["brand"]}>
-                <FaReact onClick={() => navigate("/")} title="Tiến Long" />
-              </div>
-              <div className={styles["top-menu"]}>
-                <ConfigProvider
-                  theme={{
-                    token: {
-                      colorPrimary: "#fff",
-                      colorBgContainer: "#222831",
-                      colorText: "#a7a7a7",
-                    },
-                  }}
-                >
-                  <Menu
-                    // onClick={onClick}
-                    selectedKeys={[current]}
-                    mode="horizontal"
-                    items={items}
-                  />
-                </ConfigProvider>
-                <div className={styles["extra"]}>
-                  {isAuthenticated === false ? (
-                    <Link to={"/login"}>Đăng Nhập</Link>
-                  ) : (
-                    <Dropdown
-                      menu={{ items: itemsDropdown }}
-                      trigger={["click"]}
-                    >
-                      <Space style={{ cursor: "pointer" }}>
-                        <span>Welcome {user?.name}</span>
-                        <Avatar>
-                          {/* <img src={user.avatar} alt="Avatar" /> */}
-                          {/* {user?.name?.substring(0, 2)?.toUpperCase()}  */}
-                          {/* {user.avatar} */}
-                          {avatar ? (
-                            <img
-                              src={avatar}
-                              style={{
-                                width: "26px",
-                                height: "27px",
-                                borderRadius: "50%",
-                              }}
-                              alt="Avatar"
-                            />
-                          ) : (
-                            user?.name?.substring(0, 2)?.toUpperCase()
-                          )}
-                        </Avatar>
-                      </Space>
-                    </Dropdown>
-                  )}
-                </div>
-              </div>
-            </div>
+    <header ref={headerRef} className={scrolled ? "site-header is-scrolled" : "site-header"}>
+      <div className="site-container site-header__inner">
+        <Link to="/" className="site-header__brand" aria-label={`${BRAND.name} - Trang chủ`}>
+          <img src={BRAND.logo} alt="" width={32} height={32} />
+          <span>{BRAND.name}</span>
+        </Link>
+
+        <nav className="site-header__nav" aria-label="Điều hướng chính">
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to}>
+              {n.label}
+            </NavLink>
+          ))}
+          {isAuthenticated && <NavLink to="/viec-da-luu">Việc đã lưu</NavLink>}
+          {isAuthenticated && <NavLink to="/viec-da-ung-tuyen">Việc đã ứng tuyển</NavLink>}
+        </nav>
+
+        <div className="site-header__actions">
+          {isLoading ? (
+            // đang khôi phục phiên: chừa chỗ để không nhảy bố cục
+            <span className="site-header__placeholder hide-mobile" aria-hidden />
+          ) : isAuthenticated ? (
+            <Dropdown menu={{ items: dropdown }} trigger={["click"]} placement="bottomRight">
+              <Button type="text" className="hide-mobile site-header__account" aria-label="Tài khoản">
+                {avatar}
+                <span className="site-header__name">{user.name}</span>
+                <DownOutlined style={{ fontSize: 10 }} />
+              </Button>
+            </Dropdown>
           ) : (
-            <div className={styles["header-mobile"]}>
-              <span>Your APP</span>
-              <MenuFoldOutlined onClick={() => setOpenMobileMenu(true)} />
-            </div>
+            <>
+              <Link to={loginHref} className="hide-mobile">
+                <Button>Đăng nhập</Button>
+              </Link>
+              <Link to="/register" className="hide-mobile">
+                <Button type="primary">Đăng ký</Button>
+              </Link>
+            </>
           )}
+          <Button className="site-header__burger" icon={<MenuOutlined />} aria-label="Mở menu" aria-expanded={open} onClick={() => setOpen(true)} />
         </div>
       </div>
+
       <Drawer
-        title="Chức năng"
+        title={BRAND.name}
         placement="right"
-        onClose={() => setOpenMobileMenu(false)}
-        open={openMobileMenu}
+        open={open}
+        onClose={() => setOpen(false)}
+        width="min(320px, 86vw)"
       >
-        <Menu
-          onClick={onClick}
-          selectedKeys={[current]}
-          mode="vertical"
-          items={itemsMobiles}
-        />
+        <nav ref={drawerRef} className="mobile-nav" aria-label="Menu">
+          {isAuthenticated && (
+            <div className="mobile-nav__user">
+              {avatar}
+              <div>
+                <b>{user.name}</b>
+                <div className="muted">{user.email}</div>
+              </div>
+            </div>
+          )}
+          <Link to="/">Trang chủ</Link>
+          {NAV.map((n) => (
+            <Link key={n.to} to={n.to}>
+              {n.label}
+            </Link>
+          ))}
+          {isAuthenticated ? (
+            <>
+              {accountLinks.map((l) => (
+                <Link key={l.to} to={l.to}>
+                  {l.label}
+                </Link>
+              ))}
+              <Button block style={{ marginTop: 16 }} onClick={handleLogout}>
+                Đăng xuất
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link to={loginHref}>Đăng nhập</Link>
+              <Link to="/register">Đăng ký</Link>
+            </>
+          )}
+        </nav>
+        {/* Mục menu trượt vào lần lượt mỗi lần mở */}
+        <Fx scope={drawerRef} deps={[open]}>
+          {(m) => {
+            if (open) m.slideInList("a, .mobile-nav__user, button");
+          }}
+        </Fx>
       </Drawer>
-      <ManageAccount open={openMangeAccount} onClose={setOpenManageAccount} />
-    </>
+
+      {/* Điện thoại: cuộn xuống thì ẩn header, cuộn lên hiện lại */}
+      <Fx scope={headerRef}>
+        {(m) => {
+          if (headerRef.current) m.autoHideOnScroll(headerRef.current);
+        }}
+      </Fx>
+    </header>
   );
 };
 

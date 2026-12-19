@@ -1,15 +1,15 @@
 import { CheckSquareOutlined, LoadingOutlined, PlusOutlined } from "@ant-design/icons";
 import { FooterToolbar, ModalForm, ProCard, ProFormText, ProFormTextArea } from "@ant-design/pro-components";
-import { Col, ConfigProvider, Form, Modal, Row, Upload, message, notification } from "antd";
+import { Col, Form, Modal, Row, Upload, message, notification } from "antd";
 import 'styles/reset.scss';
-import { isMobile } from 'react-device-detect';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import { useEffect, useState } from "react";
 import { callCreateCompany, callUpdateCompany, callUploadSingleFile } from "@/config/api";
 import { ICompany } from "@/types/backend";
-import { v4 as uuidv4 } from 'uuid';
-import enUS from 'antd/lib/locale/en_US';
+import { tempId } from "@/config/qs";
+import { backendFileUrl } from "@/config/env";
+import { useOpenSession } from "@/hooks/use-open-session";
 
 interface IProps {
     openModal: boolean;
@@ -29,7 +29,7 @@ interface ICompanyLogo {
     uid: string;
 }
 
-const ModalCompany = (props: IProps) => {
+const CompanyForm = (props: IProps) => {
     const { openModal, setOpenModal, reloadTable, dataInit, setDataInit } = props;
 
     //modal animation
@@ -48,13 +48,17 @@ const ModalCompany = (props: IProps) => {
         if (dataInit?._id && dataInit?.description) {
             setValue(dataInit.description);
         }
+        // sửa công ty: giữ logo đang có, không bắt tải lại ảnh
+        if (dataInit?._id && dataInit?.logo) {
+            setDataLogo([{ name: dataInit.logo, uid: tempId() }]);
+        }
     }, [dataInit])
 
     const submitCompany = async (valuesForm: ICompanyForm) => {
         const { name, address } = valuesForm;
 
         if (dataLogo.length === 0) {
-            message.error('Vui lòng upload ảnh Logo')
+            message.error('Vui lòng tải lên ảnh logo')
             return;
         }
 
@@ -62,7 +66,7 @@ const ModalCompany = (props: IProps) => {
             //update
             const res = await callUpdateCompany(dataInit._id, name, address, value, dataLogo[0].name);
             if (res.data) {
-                message.success("Cập nhật company thành công");
+                message.success("Cập nhật công ty thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -75,7 +79,7 @@ const ModalCompany = (props: IProps) => {
             //create
             const res = await callCreateCompany(name, address, value, dataLogo[0].name);
             if (res.data) {
-                message.success("Thêm mới company thành công");
+                message.success("Thêm công ty thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -90,6 +94,7 @@ const ModalCompany = (props: IProps) => {
     const handleReset = async () => {
         form.resetFields();
         setValue("");
+        setDataLogo([]); // không để logo của công ty vừa sửa dính sang lần thêm mới kế tiếp
         setDataInit(null);
 
         //add animation when closing modal
@@ -126,11 +131,11 @@ const ModalCompany = (props: IProps) => {
     const beforeUpload = (file: any) => {
         const isJpgOrPng = file.type === 'image/jpeg' || file.type === 'image/png';
         if (!isJpgOrPng) {
-            message.error('You can only upload JPG/PNG file!');
+            message.error('Chỉ nhận ảnh JPG hoặc PNG');
         }
         const isLt2M = file.size / 1024 / 1024 < 2;
         if (!isLt2M) {
-            message.error('Image must smaller than 2MB!');
+            message.error('Ảnh phải nhỏ hơn 2 MB');
         }
         return isJpgOrPng && isLt2M;
     };
@@ -144,7 +149,7 @@ const ModalCompany = (props: IProps) => {
         }
         if (info.file.status === 'error') {
             setLoadingUpload(false);
-            message.error(info?.file?.error?.event?.message ?? "Đã có lỗi xảy ra khi upload file.")
+            message.error(info?.file?.error?.event?.message ?? "Tải ảnh lên không thành công.")
         }
     };
 
@@ -153,7 +158,7 @@ const ModalCompany = (props: IProps) => {
         if (res && res.data) {
             setDataLogo([{
                 name: res.data.fileName,
-                uid: uuidv4()
+                uid: tempId()
             }])
             if (onSuccess) onSuccess('ok')
         } else {
@@ -171,13 +176,13 @@ const ModalCompany = (props: IProps) => {
             {openModal &&
                 <>
                     <ModalForm
-                        title={<>{dataInit?._id ? "Cập nhật Company" : "Tạo mới Company"}</>}
+                        title={<>{dataInit?._id ? "Cập nhật công ty" : "Thêm công ty"}</>}
                         open={openModal}
                         modalProps={{
                             onCancel: () => { handleReset() },
                             afterClose: () => handleReset(),
                             destroyOnClose: true,
-                            width: isMobile ? "100%" : 900,
+                            width: "min(900px, 100%)",
                             footer: null,
                             keyboard: false,
                             maskClosable: false,
@@ -212,18 +217,18 @@ const ModalCompany = (props: IProps) => {
                             <Col span={8}>
                                 <Form.Item
                                     labelCol={{ span: 24 }}
-                                    label="Ảnh Logo"
+                                    label="Ảnh logo"
                                     name="logo"
                                     rules={[{
                                         required: true,
-                                        message: 'Vui lòng không bỏ trống Ảnh Logo',
+                                        message: 'Vui lòng tải lên ảnh logo',
                                         validator: () => {
                                             if (dataLogo.length > 0) return Promise.resolve();
                                             else return Promise.reject(false);
                                         }
                                     }]}
                                 >
-                                    <ConfigProvider locale={enUS}>
+                                    <>
                                         <Upload
                                             name="logo"
                                             listType="picture-card"
@@ -239,10 +244,10 @@ const ModalCompany = (props: IProps) => {
                                                 dataInit?._id ?
                                                     [
                                                         {
-                                                            uid: uuidv4(),
+                                                            uid: tempId(),
                                                             name: dataInit?.logo ?? "",
                                                             status: 'done',
-                                                            url: `${import.meta.env.VITE_BACKEND_URL}/images/company/${dataInit?.logo}`,
+                                                            url: backendFileUrl("company", dataInit?.logo),
                                                         }
                                                     ] : []
                                             }
@@ -250,10 +255,10 @@ const ModalCompany = (props: IProps) => {
                                         >
                                             <div>
                                                 {loadingUpload ? <LoadingOutlined /> : <PlusOutlined />}
-                                                <div style={{ marginTop: 8 }}>Upload</div>
+                                                <div style={{ marginTop: 8 }}>Tải ảnh lên</div>
                                             </div>
                                         </Upload>
-                                    </ConfigProvider>
+                                    </>
                                 </Form.Item>
 
                             </Col>
@@ -271,7 +276,7 @@ const ModalCompany = (props: IProps) => {
                             </Col>
 
                             <ProCard
-                                title="Miêu tả"
+                                title="Giới thiệu công ty"
                                 // subTitle="mô tả công ty"
                                 headStyle={{ color: '#d81921' }}
                                 style={{ marginBottom: 20 }}
@@ -296,12 +301,21 @@ const ModalCompany = (props: IProps) => {
                         onCancel={() => setPreviewOpen(false)}
                         style={{ zIndex: 1500 }}
                     >
-                        <img alt="example" style={{ width: '100%' }} src={previewImage} />
+                        <img alt="Xem trước logo" style={{ width: '100%' }} src={previewImage} />
                     </Modal>
                 </>
             }
         </>
     )
 }
+
+/**
+ * Mỗi lần mở là một form mới hoàn toàn. Form cũ giữ lại giá trị của lần mở trước:
+ * sửa một mục rồi bấm "Thêm mới" thì các ô vẫn còn dữ liệu của mục vừa sửa.
+ */
+const ModalCompany = (props: IProps) => {
+    const session = useOpenSession(props.openModal);
+    return <CompanyForm key={session} {...props} />;
+};
 
 export default ModalCompany;

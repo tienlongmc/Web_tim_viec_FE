@@ -1,9 +1,9 @@
 import { ModalForm, ProFormSelect, ProFormText } from "@ant-design/pro-components";
 import { Col, Form, Row, message, notification } from "antd";
-import { isMobile } from 'react-device-detect';
 import { callCreatePermission, callUpdatePermission } from "@/config/api";
 import { IPermission } from "@/types/backend";
 import { ALL_MODULES } from "@/config/permissions";
+import { useOpenSession } from "@/hooks/use-open-session";
 
 interface IProps {
     openModal: boolean;
@@ -15,7 +15,7 @@ interface IProps {
 
 
 
-const ModalPermission = (props: IProps) => {
+const PermissionForm = (props: IProps) => {
     const { openModal, setOpenModal, reloadTable, dataInit, setDataInit } = props;
     const [form] = Form.useForm();
 
@@ -31,7 +31,7 @@ const ModalPermission = (props: IProps) => {
 
             const res = await callUpdatePermission(permission, dataInit._id);
             if (res.data) {
-                message.success("Cập nhật permission thành công");
+                message.success("Cập nhật quyền hạn thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -48,7 +48,7 @@ const ModalPermission = (props: IProps) => {
             }
             const res = await callCreatePermission(permission);
             if (res.data) {
-                message.success("Thêm mới permission thành công");
+                message.success("Thêm quyền hạn thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -69,13 +69,13 @@ const ModalPermission = (props: IProps) => {
     return (
         <>
             <ModalForm
-                title={<>{dataInit?._id ? "Cập nhật Permission" : "Tạo mới Permission"}</>}
+                title={<>{dataInit?._id ? "Cập nhật quyền hạn" : "Thêm quyền hạn"}</>}
                 open={openModal}
                 modalProps={{
                     onCancel: () => { handleReset() },
                     afterClose: () => handleReset(),
                     destroyOnClose: true,
-                    width: isMobile ? "100%" : 900,
+                    width: "min(900px, 100%)",
                     keyboard: false,
                     maskClosable: false,
                     okText: <>{dataInit?._id ? "Cập nhật" : "Tạo mới"}</>,
@@ -90,29 +90,29 @@ const ModalPermission = (props: IProps) => {
                 <Row gutter={16}>
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormText
-                            label="Tên Permission"
+                            label="Tên quyền hạn"
                             name="name"
                             rules={[
                                 { required: true, message: 'Vui lòng không bỏ trống' },
                             ]}
-                            placeholder="Nhập name"
+                            placeholder="Nhập tên quyền hạn"
                         />
                     </Col>
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormText
-                            label="API Path"
+                            label="Đường dẫn API"
                             name="apiPath"
                             rules={[
                                 { required: true, message: 'Vui lòng không bỏ trống' },
                             ]}
-                            placeholder="Nhập path"
+                            placeholder="Ví dụ: /api/v1/jobs/:id"
                         />
                     </Col>
 
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormSelect
                             name="method"
-                            label="Method"
+                            label="Phương thức"
                             valueEnum={{
                                 GET: 'GET',
                                 POST: 'POST',
@@ -120,17 +120,17 @@ const ModalPermission = (props: IProps) => {
                                 PATCH: 'PATCH',
                                 DELETE: 'DELETE',
                             }}
-                            placeholder="Please select a method"
-                            rules={[{ required: true, message: 'Vui lòng chọn method!' }]}
+                            placeholder="Chọn phương thức"
+                            rules={[{ required: true, message: 'Vui lòng chọn phương thức' }]}
                         />
                     </Col>
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormSelect
                             name="module"
-                            label="Thuộc Module"
+                            label="Nhóm chức năng"
                             valueEnum={ALL_MODULES}
-                            placeholder="Please select a module"
-                            rules={[{ required: true, message: 'Vui lòng chọn module!' }]}
+                            placeholder="Chọn nhóm chức năng"
+                            rules={[{ required: true, message: 'Vui lòng chọn nhóm chức năng' }]}
                         />
                     </Col>
 
@@ -139,5 +139,14 @@ const ModalPermission = (props: IProps) => {
         </>
     )
 }
+
+/**
+ * Mỗi lần mở là một form mới hoàn toàn. Form cũ giữ lại giá trị của lần mở trước:
+ * sửa một mục rồi bấm "Thêm mới" thì các ô vẫn còn dữ liệu của mục vừa sửa.
+ */
+const ModalPermission = (props: IProps) => {
+    const session = useOpenSession(props.openModal);
+    return <PermissionForm key={session} {...props} />;
+};
 
 export default ModalPermission;

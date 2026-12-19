@@ -1,75 +1,58 @@
-import ChatLoader from "@/components/ChatLoader";
-import { callFetchManagementStats } from "@/config/api";
-import { useAppSelector } from "@/redux/hooks";
-import { Card, Col, Row, Statistic } from "antd";
-import axios from "axios";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Button, Card, Col, Empty, Row, Skeleton, Statistic } from "antd";
 import CountUp from "react-countup";
+import { callFetchManagementStats } from "@/config/api";
+import { errorMessage, unwrap } from "@/config/queries";
 
+const CARDS: { key: "totalUsers" | "totalCompanies" | "totalJobs" | "totalResumes"; title: string }[] = [
+  { key: "totalJobs", title: "Tin tuyển dụng" },
+  { key: "totalResumes", title: "Hồ sơ ứng tuyển" },
+  { key: "totalUsers", title: "Người dùng" },
+  { key: "totalCompanies", title: "Công ty" },
+];
+
+const formatter = (value: number | string) => <CountUp end={Number(value)} separator="." duration={0.8} />;
+
+/**
+ * Tổng quan. BE trả theo vai trò: admin có đủ 4 số, nhà tuyển dụng chỉ có số tin và hồ sơ của công ty mình
+ * => chỉ hiện các thẻ có dữ liệu.
+ */
 const DashboardPage = () => {
-  //   const formatter = (value: number | string) => {
-  //     return <CountUp end={Number(value)} separator="," />;
-  //   };
-  const authUser = useAppSelector((state) => state.account.user);
-  //   const cards = [
-  //     { title: "Card 1", label: "Active Users", value: 112893 },
-  //     { title: "Card 2", label: "Orders", value: 5200 },
-  //     { title: "Card 3", label: "Revenue", value: 345000 },
-  //     { title: "Card 4", label: "New Customers", value: 129 },
-  //   ];
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: ["me", "dashboard"],
+    queryFn: () => unwrap(callFetchManagementStats()),
+    staleTime: 30_000,
+  });
 
-  //   // Nếu user là admin thì show 4 card, không thì chỉ show 2
-  //   const visibleCards =
-  //     authUser?.role.name === "SUPER_ADMIN" ? cards : cards.slice(0, 2);
-  const [stats, setStats] = useState<any>(null);
+  if (isPending)
+    return (
+      <Card>
+        <Skeleton active paragraph={{ rows: 3 }} />
+      </Card>
+    );
+  if (isError)
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message={errorMessage(error, "Không tải được số liệu tổng quan.")}
+        action={
+          <Button size="small" onClick={() => refetch()}>
+            Thử lại
+          </Button>
+        }
+      />
+    );
 
-  const formatter = (value: number | string) => {
-    return <CountUp end={Number(value)} separator="," />;
-  };
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await callFetchManagementStats();
-        setStats(res.data); // { totalUsers, totalCompanies, totalJobs, totalResumes }
-      } catch (err) {
-        console.error("Error fetching stats:", err);
-      }
-    };
-
-    if (authUser) {
-      fetchStats();
-    }
-  }, [authUser]);
-
-  // Nếu chưa có data thì return null hoặc loading
-  if (!stats) return <ChatLoader></ChatLoader>;
-
-  const cards = [
-    { title: "Users", label: "Total Users", value: stats.totalUsers },
-    {
-      title: "Companies",
-      label: "Total Companies",
-      value: stats.totalCompanies,
-    },
-    { title: "Jobs", label: "Total Jobs", value: stats.totalJobs },
-    { title: "Resumes", label: "Total Resumes", value: stats.totalResumes },
-  ];
-
-  // Check role
-  const role = authUser?.role?.name; // ví dụ SUPER_ADMIN
-  const visibleCards = role === "SUPER_ADMIN" ? cards : cards.slice(0, 2);
-
+  const cards = CARDS.filter((c) => typeof data?.[c.key] === "number");
+  // backend cũ không trả số liệu cho trang này
+  if (!cards.length) return <Empty description="Chưa có số liệu tổng quan" />;
   return (
-    <Row gutter={[20, 20]}>
-      {visibleCards.map((card, index) => (
-        <Col key={index} span={24} md={8}>
-          <Card title={card.title} bordered={false}>
-            <Statistic
-              title={card.label}
-              value={card.value}
-              formatter={formatter}
-            />
+    <Row gutter={[16, 16]}>
+      {cards.map((c) => (
+        <Col key={c.key} xs={24} sm={12} lg={6}>
+          <Card bordered={false}>
+            <Statistic title={c.title} value={data?.[c.key]} formatter={formatter} />
           </Card>
         </Col>
       ))}

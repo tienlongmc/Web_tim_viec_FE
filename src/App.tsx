@@ -1,196 +1,81 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  createBrowserRouter,
-  Outlet,
-  RouterProvider,
-  useLocation,
-} from "react-router-dom";
+import { useEffect } from "react";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { App as AntApp } from "antd";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import NotFound from "components/share/not.found";
-import Loading from "components/share/loading";
-import LoginPage from "pages/auth/login";
-import RegisterPage from "pages/auth/register";
-import LayoutAdmin from "components/admin/layout.admin";
-import ProtectedRoute from "components/share/protected-route.ts";
-import Header from "components/client/header.client";
-import Footer from "components/client/footer.client";
-import HomePage from "pages/home";
-import styles from "styles/app.module.scss";
-import DashboardPage from "./pages/admin/dashboard";
-import CompanyPage from "./pages/admin/company";
-import PermissionPage from "./pages/admin/permission";
-import ResumePage from "./pages/admin/resume";
-import RolePage from "./pages/admin/role";
-import UserPage from "./pages/admin/user";
-import { fetchAccount } from "./redux/slice/accountSlide";
-import LayoutApp from "./components/share/layout.app";
-import JobPage from "./pages/admin/job";
-import ViewUpsertJob from "./components/admin/job/upsert.job";
-import ClientJobPage from "./pages/job";
-import ClientJobDetailPage from "./pages/job/detail";
-import ClientCompanyPage from "./pages/company";
-import ClientCompanyDetailPage from "./pages/company/detail";
-import VerifyPage from "./pages/auth/verify/[id]/page";
-import ChatPage from "./pages/home/ChatPage";
-import CallPage from "./pages/CallPage";
-import ListChat from "./pages/home/ListChat";
+import { fetchAccount, setLogoutAction } from "./redux/slice/accountSlide";
+import { loadSavedJobIds, resetSavedJobs } from "./redux/slice/savedJobSlice";
+import { ensureCaps } from "./config/backend";
+import { clearUserQueries, queryClient } from "./config/query-client";
+import { jobDetailQuery } from "./config/queries";
+import { idFromSlug } from "./config/format";
+import { installLinkPreload, onLinkIntent, preloadPath } from "./motion/preload";
+import { routes } from "./routes";
 
-const LayoutClient = () => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const location = useLocation();
-  const rootRef = useRef<HTMLDivElement>(null);
+// Tạo router 1 lần (ngoài component) để không dựng lại mỗi lần render
+const router = createBrowserRouter(routes, {
+  // Bật sẵn các hành vi của React Router v7 không ảnh hưởng tới app (không dùng loader / action / fetcher)
+  // để việc nâng lên v7 sau này nhẹ nhàng. Chưa bật v7_startTransition: giữ nguyên cách cập nhật đã kiểm thử.
+  future: {
+    v7_relativeSplatPath: true,
+    v7_fetcherPersist: true,
+    v7_normalizeFormMethod: true,
+    v7_partialHydration: true,
+    v7_skipActionErrorRevalidation: true,
+  },
+});
 
-  useEffect(() => {
-    if (rootRef && rootRef.current) {
-      rootRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [location]);
+// Dò backend là bản cũ hay mới ngay từ đầu (song song với việc tải code) để truy vấn đầu tiên không phải chờ
+void ensureCaps();
 
-  return (
-    <div className="layout-app" ref={rootRef}>
-      <Header searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
-      <div className={styles["content-app"]}>
-        <Outlet context={[searchTerm, setSearchTerm]} />
-      </div>
-      <Footer />
-    </div>
-  );
-};
+// Tải ngay chunk của trang đang mở (song song với việc dựng khung) thay vì chờ React render tới
+if (typeof window !== "undefined") void preloadPath(window.location.pathname);
 
 export default function App() {
   const dispatch = useAppDispatch();
-  const isLoading = useAppSelector((state) => state.account.isLoading);
+  const { message } = AntApp.useApp();
+  const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const userId = useAppSelector((s) => s.account.user._id);
 
+  // Khôi phục phiên khi mở app (cookie refresh httpOnly)
   useEffect(() => {
-    if (
-      window.location.pathname === "/login" ||
-      window.location.pathname === "/register"
-    )
-      return;
     dispatch(fetchAccount());
+  }, [dispatch]);
+
+  // Phiên hết hạn (interceptor phát sự kiện) => đăng xuất 1 lần, về trang đăng nhập
+  useEffect(() => {
+    const onExpired = (e: Event) => {
+      dispatch(setLogoutAction({}));
+      const msg = (e as CustomEvent<{ message?: string }>).detail?.message;
+      if (msg) message.warning(msg);
+      const path = window.location.pathname + window.location.search;
+      if (!path.startsWith("/login")) router.navigate(`/login?callback=${encodeURIComponent(path)}`);
+    };
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, [dispatch, message]);
+
+  // Dữ liệu riêng của tài khoản: nạp khi đăng nhập, xóa sạch khi đăng xuất
+  useEffect(() => {
+    if (isAuthenticated && userId) dispatch(loadSavedJobIds(userId));
+    else {
+      dispatch(resetSavedJobs());
+      clearUserQueries();
+    }
+  }, [isAuthenticated, userId, dispatch]);
+
+  // Rê chuột / chạm vào link: tải trước code trang đó; link việc làm thì tải trước cả dữ liệu
+  useEffect(() => {
+    const stopPreload = installLinkPreload();
+    const stopIntent = onLinkIntent((pathname) => {
+      const m = pathname.match(/^\/viec-lam\/([^/]+)$/);
+      const id = m ? idFromSlug(m[1]) : null;
+      if (id) void queryClient.prefetchQuery(jobDetailQuery(id));
+    });
+    return () => {
+      stopPreload();
+      stopIntent();
+    };
   }, []);
 
-  const router = createBrowserRouter([
-    {
-      path: "/",
-      element: (
-        <LayoutApp>
-          <LayoutClient />
-        </LayoutApp>
-      ),
-      errorElement: <NotFound />,
-      children: [
-        { index: true, element: <HomePage /> },
-        { path: "job", element: <ClientJobPage /> },
-        { path: "job/:id", element: <ClientJobDetailPage /> },
-        { path: "company", element: <ClientCompanyPage /> },
-        { path: "company/:id", element: <ClientCompanyDetailPage /> },
-        { path: "chat/:id", element: <ChatPage /> },
-        { path: "listchat", element: <ListChat /> },
-        { path: "call/:channelId", element: <CallPage /> },
-        { path: " ", element: <VerifyPage /> },
-      ],
-    },
-
-    {
-      path: "/admin",
-      element: (
-        <LayoutApp>
-          <LayoutAdmin />{" "}
-        </LayoutApp>
-      ),
-      errorElement: <NotFound />,
-      children: [
-        {
-          index: true,
-          element: (
-            <ProtectedRoute>
-              <DashboardPage />
-            </ProtectedRoute>
-          ),
-        },
-        {
-          path: "company",
-          element: (
-            <ProtectedRoute>
-              <CompanyPage />
-            </ProtectedRoute>
-          ),
-        },
-        {
-          path: "user",
-          element: (
-            <ProtectedRoute>
-              <UserPage />
-            </ProtectedRoute>
-          ),
-        },
-
-        {
-          path: "job",
-          children: [
-            {
-              index: true,
-              element: (
-                <ProtectedRoute>
-                  {" "}
-                  <JobPage />
-                </ProtectedRoute>
-              ),
-            },
-            {
-              path: "upsert",
-              element: (
-                <ProtectedRoute>
-                  <ViewUpsertJob />
-                </ProtectedRoute>
-              ),
-            },
-          ],
-        },
-
-        {
-          path: "resume",
-          element: (
-            <ProtectedRoute>
-              <ResumePage />
-            </ProtectedRoute>
-          ),
-        },
-        {
-          path: "permission",
-          element: (
-            <ProtectedRoute>
-              <PermissionPage />
-            </ProtectedRoute>
-          ),
-        },
-        {
-          path: "role",
-          element: (
-            <ProtectedRoute>
-              <RolePage />
-            </ProtectedRoute>
-          ),
-        },
-      ],
-    },
-
-    {
-      path: "/login",
-      element: <LoginPage />,
-    },
-
-    {
-      path: "/register",
-      element: <RegisterPage />,
-    },
-    { path: "/auth/verify/:id", element: <VerifyPage /> },
-  ]);
-
-  return (
-    <>
-      <RouterProvider router={router} />
-    </>
-  );
+  return <RouterProvider router={router} />;
 }

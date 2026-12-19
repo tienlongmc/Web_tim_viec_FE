@@ -7,7 +7,9 @@ import { Button, Popconfirm, Space, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeletePermission } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import { fetchPermission } from "@/redux/slice/permissionSlide";
 import ViewDetailPermission from "@/components/admin/permission/view.permission";
 import ModalPermission from "@/components/admin/permission/modal.permission";
@@ -31,7 +33,7 @@ const PermissionPage = () => {
         if (_id) {
             const res = await callDeletePermission(_id);
             if (res && res.data) {
-                message.success('Xóa Permission thành công');
+                message.success('Đã xóa quyền hạn');
                 reloadTable();
             } else {
                 notification.error({
@@ -48,12 +50,13 @@ const PermissionPage = () => {
 
     const columns: ProColumns<IPermission>[] = [
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
                 return (
-                    <a href="#" onClick={() => {
+                    <a href="#" onClick={(e) => {
+                        e.preventDefault(); // không nhảy về đầu trang, không thêm "#" vào địa chỉ
                         setOpenViewDetail(true);
                         setDataInit(record);
                     }}>
@@ -64,17 +67,17 @@ const PermissionPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
         {
-            title: 'API',
+            title: 'Đường dẫn API',
             dataIndex: 'apiPath',
             sorter: true,
         },
         {
-            title: 'Method',
+            title: 'Phương thức',
             dataIndex: 'method',
             sorter: true,
             render(dom, entity, index, action, schema) {
@@ -84,12 +87,12 @@ const PermissionPage = () => {
             },
         },
         {
-            title: 'Module',
+            title: 'Nhóm chức năng',
             dataIndex: 'module',
             sorter: true,
         },
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -101,7 +104,7 @@ const PermissionPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -114,7 +117,7 @@ const PermissionPage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -141,8 +144,8 @@ const PermissionPage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa permission"}
-                            description={"Bạn có chắc chắn muốn xóa permission này ?"}
+                            title={"Xác nhận xóa quyền hạn"}
+                            description={"Bạn có chắc chắn muốn xóa quyền hạn này?"}
                             onConfirm={() => handleDeletePermission(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -165,13 +168,14 @@ const PermissionPage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
-        if (clone.apiPath) clone.apiPath = `/${clone.apiPath}/i`;
-        if (clone.method) clone.method = `/${clone.method}/i`;
-        if (clone.module) clone.module = `/${clone.module}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (clone.apiPath) clone.apiPath = containsValue(clone.apiPath, v2);
+        if (clone.method) clone.method = containsValue(clone.method, v2);
+        if (clone.module) clone.module = containsValue(clone.module, v2);
 
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {
@@ -210,7 +214,7 @@ const PermissionPage = () => {
             >
                 <DataTable<IPermission>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Permissions (Quyền Hạn)"
+                    headerTitle="Danh sách quyền hạn"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -226,7 +230,7 @@ const PermissionPage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

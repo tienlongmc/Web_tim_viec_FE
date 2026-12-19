@@ -1,169 +1,136 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { callFetchAccount } from "@/config/api";
+import { restoreSession } from "@/config/session";
+import { clearAccessToken } from "@/config/token";
 
-// First, create the thunk
-export const fetchAccount = createAsyncThunk(
-  "account/fetchAccount",
-  async () => {
-    const response = await callFetchAccount();
-    return response.data;
-  }
-);
+export interface IAccountUser {
+  _id: string;
+  email: string;
+  name: string;
+  role: { _id: string; name: string };
+  age: number;
+  address: string;
+  company: { _id: string; name: string };
+  permissions: {
+    _id: string;
+    name: string;
+    apiPath: string;
+    method: string;
+    module: string;
+  }[];
+  avatar: string;
+  connected: string[] | undefined;
+}
+
+/**
+ * Khôi phục phiên khi mở app. Luôn kết thúc với isLoading=false (không còn kẹt loading ở /admin).
+ *
+ * Cách tìm lại phiên cho backend cũ / mới: xem config/session.ts.
+ */
+export const fetchAccount = createAsyncThunk("account/fetchAccount", async (_, { rejectWithValue }) => {
+  if (!(await restoreSession())) return rejectWithValue("NO_SESSION");
+  const res = await callFetchAccount(true);
+  if (res?.data?.user) return res.data;
+  // token hỏng / bị thu hồi: xóa hẳn, coi như khách
+  if (Number(res?.statusCode) === 401 || Number(res?.statusCode) === 403) clearAccessToken();
+  return rejectWithValue(res?.message ?? "NO_SESSION");
+});
 
 interface IState {
   isAuthenticated: boolean;
   isLoading: boolean;
   isRefreshToken: boolean;
   errorRefreshToken: string;
-  user: {
-    _id: string;
-    email: string;
-    name: string;
-    role: {
-      _id: string;
-      name: string;
-    };
-    age: number;
-    address: string;
-    company: {
-      // Thêm thông tin công ty vào user
-      _id: string;
-      name: string;
-    };
-    permissions: {
-      _id: string;
-      name: string;
-      apiPath: string;
-      method: string;
-      module: string;
-    }[];
-    avatar: string;
-    connected: string[] | undefined;
-  };
+  user: IAccountUser;
   activeMenu: string;
+  /** true = người dùng vừa tự bấm "Đăng xuất" (khác với hết phiên): trang đang mở không tự chuyển sang trang đăng nhập */
+  manualLogout: boolean;
 }
+
+const emptyUser = (): IAccountUser => ({
+  _id: "",
+  email: "",
+  name: "",
+  role: { _id: "", name: "" },
+  age: 0,
+  address: "",
+  company: { _id: "", name: "" },
+  permissions: [],
+  avatar: "",
+  connected: [],
+});
 
 const initialState: IState = {
   isAuthenticated: false,
   isLoading: true,
   isRefreshToken: false,
   errorRefreshToken: "",
-  user: {
-    _id: "",
-    email: "",
-    name: "",
-    role: {
-      _id: "",
-      name: "",
-    },
-    age: 0,
-    address: "",
-    company: {
-      // Thêm thông tin công ty vào user
-      _id: "",
-      name: "",
-    },
-    permissions: [],
-    avatar: "",
-    connected: [],
-  },
-
+  user: emptyUser(),
   activeMenu: "home",
+  manualLogout: false,
+};
+
+type RawUser = Partial<IAccountUser> & { permission?: IAccountUser["permissions"] };
+
+const fillUser = (state: IState, u: RawUser | undefined) => {
+  const base = emptyUser();
+  const { permission, ...rest } = u ?? {};
+  state.user = {
+    ...base,
+    ...rest,
+    _id: rest._id ? String(rest._id) : "",
+    role: rest.role ?? base.role,
+    company: rest.company ?? base.company,
+    // backend cũ trả "permission" (số ít) ở /auth/login
+    permissions: rest.permissions ?? permission ?? [],
+    avatar: rest.avatar ?? "",
+  } as IAccountUser;
 };
 
 export const accountSlide = createSlice({
   name: "account",
   initialState,
-  // The `reducers` field lets us define reducers and generate associated actions
   reducers: {
-    // Use the PayloadAction type to declare the contents of `action.payload`
-    setActiveMenu: (state, action) => {
+    setActiveMenu: (state, action: PayloadAction<string>) => {
       state.activeMenu = action.payload;
     },
-    setUserLoginInfo: (state, action) => {
+    setUserLoginInfo: (state, action: PayloadAction<RawUser | undefined>) => {
       state.isAuthenticated = true;
       state.isLoading = false;
-      state.user._id = action?.payload?._id;
-      state.user.email = action.payload.email;
-      state.user.name = action.payload.name;
-      state.user.age = action.payload.age;
-      state.user.address = action.payload.address;
-      state.user.role = action?.payload?.role;
-      state.user.permissions = action?.payload?.permissions;
-      state.user.company = action?.payload?.company;
-      state.user.avatar = action?.payload?.avatar;
-      state.user.connected = action?.payload?.connected;
-      console.log("Payload:", action.payload);
-      console.log("Company:", action.payload?.company);
+      state.manualLogout = false;
+      fillUser(state, action.payload);
     },
-    setLogoutAction: (state, action) => {
-      localStorage.removeItem("access_token");
+    /** manual: true khi người dùng tự bấm "Đăng xuất" (nơi gọi tự chuyển về trang chủ); bỏ trống khi hết phiên */
+    setLogoutAction: (state, action: PayloadAction<{ manual?: boolean } | undefined>) => {
+      clearAccessToken();
       state.isAuthenticated = false;
-      state.user = {
-        _id: "",
-        email: "",
-        name: "",
-        role: {
-          _id: "",
-          name: "",
-        },
-        age: 0,
-        address: "",
-        company: {
-          // Thêm thông tin công ty vào user
-          _id: "",
-          name: "",
-        },
-        permissions: [],
-        avatar: "",
-        connected: [],
-      };
+      state.isLoading = false;
+      state.manualLogout = !!action.payload?.manual;
+      state.user = emptyUser();
     },
-    setRefreshTokenAction: (state, action) => {
+    setRefreshTokenAction: (state, action: PayloadAction<{ status?: boolean; message?: string } | undefined>) => {
       state.isRefreshToken = action.payload?.status ?? false;
       state.errorRefreshToken = action.payload?.message ?? "";
     },
   },
   extraReducers: (builder) => {
-    // Add reducers for additional action types here, and handle loading state as needed
-    builder.addCase(fetchAccount.pending, (state, action) => {
-      if (action.payload) {
-        state.isAuthenticated = false;
-        state.isLoading = true;
-      }
+    builder.addCase(fetchAccount.pending, (state) => {
+      state.isLoading = true;
     });
-
     builder.addCase(fetchAccount.fulfilled, (state, action) => {
-      if (action.payload) {
-        state.isAuthenticated = true;
-        state.isLoading = false;
-        state.user._id = action?.payload?.user?._id;
-        state.user.email = action.payload.user?.email;
-        state.user.name = action.payload.user?.name;
-        state.user.age = action.payload.user?.age;
-        state.user.address = action.payload.user?.address;
-        state.user.role = action?.payload?.user?.role;
-        state.user.permissions = action?.payload?.user?.permissions;
-        state.user.company = action?.payload?.user?.company;
-        state.user.avatar = action?.payload?.user?.avatar;
-        state.user.connected = action?.payload?.user?.connected;
-      }
+      state.isAuthenticated = true;
+      state.isLoading = false;
+      state.manualLogout = false;
+      fillUser(state, action.payload?.user as RawUser);
     });
-
-    builder.addCase(fetchAccount.rejected, (state, action) => {
-      if (action.payload) {
-        state.isAuthenticated = false;
-        state.isLoading = false;
-      }
+    builder.addCase(fetchAccount.rejected, (state) => {
+      state.isAuthenticated = false;
+      state.isLoading = false;
+      state.user = emptyUser();
     });
   },
 });
 
-export const {
-  setActiveMenu,
-  setUserLoginInfo,
-  setLogoutAction,
-  setRefreshTokenAction,
-} = accountSlide.actions;
+export const { setActiveMenu, setUserLoginInfo, setLogoutAction, setRefreshTokenAction } = accountSlide.actions;
 
 export default accountSlide.reducer;

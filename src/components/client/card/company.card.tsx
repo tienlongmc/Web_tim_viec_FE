@@ -1,129 +1,90 @@
-import { callFetchCompany } from '@/config/api';
-import { convertSlug } from '@/config/utils';
-import { ICompany } from '@/types/backend';
-import { Card, Col, Divider, Empty, Pagination, Row, Spin } from 'antd';
-import { useState, useEffect } from 'react';
-import { isMobile } from 'react-device-detect';
-import { Link, useNavigate } from 'react-router-dom';
-import styles from 'styles/client.module.scss';
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Button, Empty, Pagination, Skeleton } from "antd";
+import { companyListQuery, errorMessage } from "@/config/queries";
+import { companyPath } from "@/config/format";
+import { backendFileUrl } from "@/config/env";
+import { useIsMobile } from "@/hooks/use-media-query";
+import { Fx } from "@/motion";
 
 interface IProps {
-    showPagination?: boolean;
+  showPagination?: boolean;
+  pageSize?: number;
+  /** Tìm theo tên công ty */
+  keyword?: string;
+  title?: string;
 }
 
-const CompanyCard = (props: IProps) => {
-    const { showPagination = false } = props;
+/** Lưới công ty (trang chủ: nhà tuyển dụng nổi bật; trang /cong-ty: có phân trang + tìm kiếm) */
+const CompanyCard = ({ showPagination = false, pageSize = 8, keyword = "", title = "Nhà tuyển dụng hàng đầu" }: IProps) => {
+  const [current, setCurrent] = useState(1);
+  const isMobile = useIsMobile();
+  const ref = useRef<HTMLDivElement>(null);
+  const kw = keyword.trim();
 
-    const [displayCompany, setDisplayCompany] = useState<ICompany[] | null>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(false);
+  useEffect(() => setCurrent(1), [kw]);
 
-    const [current, setCurrent] = useState(1);
-    const [pageSize, setPageSize] = useState(4);
-    const [total, setTotal] = useState(0);
-    const [filter, setFilter] = useState("");
-    const [sortQuery, setSortQuery] = useState("sort=-updatedAt");
-    const navigate = useNavigate();
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery(companyListQuery({ page: current, pageSize, keyword: kw }));
+  const items = data?.result ?? [];
+  const total = data?.meta?.total ?? 0;
+  const listKey = items.map((c) => c._id).join(",");
 
-    useEffect(() => {
-        fetchCompany();
-    }, [current, pageSize, filter, sortQuery]);
-
-    const fetchCompany = async () => {
-        setIsLoading(true)
-        let query = `current=${current}&pageSize=${pageSize}`;
-        if (filter) {
-            query += `&${filter}`;
-        }
-        if (sortQuery) {
-            query += `&${sortQuery}`;
-        }
-
-        const res = await callFetchCompany(query);
-        if (res && res.data) {
-            setDisplayCompany(res.data.result);
-            setTotal(res.data.meta.total)
-        }
-        setIsLoading(false)
-    }
-
-
-    const handleOnchangePage = (pagination: { current: number, pageSize: number }) => {
-        if (pagination && pagination.current !== current) {
-            setCurrent(pagination.current)
-        }
-        if (pagination && pagination.pageSize !== pageSize) {
-            setPageSize(pagination.pageSize)
-            setCurrent(1);
-        }
-    }
-
-    const handleViewDetailJob = (item: ICompany) => {
-        if (item.name) {
-            const slug = convertSlug(item.name);
-            navigate(`/company/${slug}?id=${item._id}`)
-        }
-    }
-
-    return (
-        <div className={`${styles["company-section"]}`}>
-            <div className={styles["company-content"]}>
-                <Spin spinning={isLoading} tip="Loading...">
-                    <Row gutter={[20, 20]}>
-                        <Col span={24}>
-                            <div className={isMobile ? styles["dflex-mobile"] : styles["dflex-pc"]}>
-                                <span className={styles["title"]}>Nhà Tuyển Dụng Hàng Đầu</span>
-                                {!showPagination &&
-                                    <Link to="company">Xem tất cả</Link>
-                                }
-                            </div>
-                        </Col>
-
-                        {displayCompany?.map(item => {
-                            return (
-                                <Col span={24} md={6} key={item._id}>
-                                    <Card
-                                        onClick={() => handleViewDetailJob(item)}
-                                        style={{ height: 350 }}
-                                        hoverable
-                                        cover={
-                                            <div className={styles["card-customize"]} >
-                                                <img
-                                                    alt="example"
-                                                    src={`${import.meta.env.VITE_BACKEND_URL}/images/company/${item?.logo}`}
-                                                />
-                                            </div>
-                                        }
-                                    >
-                                        <Divider />
-                                        <h3 style={{ textAlign: "center" }}>{item.name}</h3>
-                                    </Card>
-                                </Col>
-                            )
-                        })}
-
-                        {(!displayCompany || displayCompany && displayCompany.length === 0)
-                            && !isLoading &&
-                            <div className={styles["empty"]}>
-                                <Empty description="Không có dữ liệu" />
-                            </div>
-                        }
-                    </Row>
-                    {showPagination && <>
-                        <div style={{ marginTop: 30 }}></div>
-                        <Row style={{ display: "flex", justifyContent: "center" }}>
-                            <Pagination
-                                current={current}
-                                total={total}
-                                pageSize={pageSize}
-                                responsive
-                                onChange={(p: number, s: number) => handleOnchangePage({ current: p, pageSize: s })}
-                            />
-                        </Row>
-                    </>}
-                </Spin>
+  return (
+    <section>
+      <h2 className="section-title">
+        <span>{title}</span>
+        {!showPagination && <Link to="/cong-ty">Xem tất cả</Link>}
+      </h2>
+      {isError && (
+        <Alert
+          type="error"
+          showIcon
+          message={errorMessage(error, "Không tải được danh sách công ty.")}
+          action={
+            <Button size="small" onClick={() => refetch()}>
+              Thử lại
+            </Button>
+          }
+        />
+      )}
+      {isPending ? (
+        <div className="company-grid" aria-hidden>
+          {Array.from({ length: Math.min(pageSize, 8) }).map((_, i) => (
+            <div className="company-card" key={i}>
+              <Skeleton.Avatar active size={80} shape="square" />
+              <Skeleton active paragraph={false} />
             </div>
+          ))}
         </div>
-    )
-}
+      ) : items.length ? (
+        <div ref={ref} className={isPlaceholderData ? "company-grid is-stale" : "company-grid"}>
+          {items.map((c) => (
+            <Link key={c._id} to={companyPath(c)} className="company-card">
+              <span className="company-card__logo">
+                {c.logo ? <img src={backendFileUrl("company", c.logo)} alt="" loading="lazy" decoding="async" width={80} height={80} /> : null}
+              </span>
+              <span className="company-card__name">{c.name}</span>
+            </Link>
+          ))}
+          <Fx scope={ref} deps={[listKey]}>
+            {(m, info) => {
+              if (!info.canIntro) return;
+              if (showPagination) m.staggerIn(".company-card");
+              else m.reveal(".company-card");
+            }}
+          </Fx>
+        </div>
+      ) : (
+        !isError && <Empty description={kw ? "Không tìm thấy công ty phù hợp" : "Chưa có công ty nào"} />
+      )}
+      {showPagination && total > pageSize && (
+        <div className="pager">
+          <Pagination current={current} pageSize={pageSize} total={total} showSizeChanger={false} simple={isMobile} onChange={setCurrent} />
+        </div>
+      )}
+    </section>
+  );
+};
 
 export default CompanyCard;

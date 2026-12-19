@@ -17,7 +17,7 @@ interface IProps {
     permissions: IPermission[]
   }[] | null
 
-};
+}
 
 const ModuleApi = (props: IProps) => {
   const { form, listPermissions } = props;

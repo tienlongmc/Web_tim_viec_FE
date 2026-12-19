@@ -9,7 +9,9 @@ import { Button, Popconfirm, Space, message, notification } from "antd";
 import { useState, useRef } from 'react';
 import dayjs from 'dayjs';
 import { callDeleteCompany } from "@/config/api";
-import queryString from 'query-string';
+import { stringifyQuery } from "@/config/qs";
+import { containsValue } from "@/config/job-query";
+import { getCaps } from "@/config/backend";
 import Access from "@/components/share/access";
 import { ALL_PERMISSIONS } from "@/config/permissions";
 
@@ -28,7 +30,7 @@ const CompanyPage = () => {
         if (_id) {
             const res = await callDeleteCompany(_id);
             if (res && res.data) {
-                message.success('Xóa Company thành công');
+                message.success('Đã xóa công ty');
                 reloadTable();
             } else {
                 notification.error({
@@ -58,7 +60,7 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
@@ -71,18 +73,18 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
         {
-            title: 'Address',
+            title: 'Địa chỉ',
             dataIndex: 'address',
             sorter: true,
         },
 
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -94,7 +96,7 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -107,7 +109,7 @@ const CompanyPage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -136,8 +138,8 @@ const CompanyPage = () => {
                     >
                         <Popconfirm
                             placement="leftTop"
-                            title={"Xác nhận xóa company"}
-                            description={"Bạn có chắc chắn muốn xóa company này ?"}
+                            title={"Xác nhận xóa công ty"}
+                            description={"Bạn có chắc chắn muốn xóa công ty này?"}
                             onConfirm={() => handleDeleteCompany(entity._id)}
                             okText="Xác nhận"
                             cancelText="Hủy"
@@ -160,10 +162,11 @@ const CompanyPage = () => {
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
-        if (clone.name) clone.name = `/${clone.name}/i`;
-        if (clone.address) clone.address = `/${clone.address}/i`;
+        const v2 = getCaps()?.v2 === true;
+        if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (clone.address) clone.address = containsValue(clone.address, v2);
 
-        let temp = queryString.stringify(clone);
+        let temp = stringifyQuery(clone);
 
         let sortBy = "";
         if (sort && sort.name) {
@@ -196,7 +199,7 @@ const CompanyPage = () => {
             >
                 <DataTable<ICompany>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Công Ty"
+                    headerTitle="Danh sách công ty"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -212,7 +215,7 @@ const CompanyPage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

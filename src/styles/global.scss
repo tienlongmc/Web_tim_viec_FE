@@ -1,0 +1,1476 @@
+// =============================================================================
+// Kiểu dùng chung. Responsive hoàn toàn bằng CSS (không dò user-agent).
+// Mốc thiết bị (trùng với hooks/use-media-query.ts):
+//   điện thoại  <= 767px   : 1 cột, thanh tab dưới đáy, bộ lọc dạng tấm trượt
+//   máy tính bảng 768-991px: 2 cột thẻ việc, bộ lọc trong ngăn kéo
+//   máy tính   >= 992px    : bộ lọc cố định bên trái, chi tiết việc 2 cột
+// Hiệu ứng chuyển cảnh do GSAP điều khiển (src/motion); CSS ở đây chỉ lo trạng thái tĩnh
+// và vài chuyển động đơn giản không cần JS.
+// =============================================================================
+@import "./reset.scss";
+
+$mobile: 767px;
+$tablet: 991px;
+
+:root {
+  --brand: #00b14f;
+  --brand-dark: #00913f;
+  --brand-soft: #e8f8ef;
+  --text: #212f3f;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --bg: #f4f5f5;
+  --surface: #fff;
+  --radius: 10px;
+  --header-h: 60px;
+  --tab-h: 58px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+
+  @media (max-width: $mobile) {
+    --header-h: 56px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 0.5em;
+  line-height: 1.3;
+}
+
+p {
+  margin: 0 0 0.75em;
+}
+
+img {
+  max-width: 100%;
+}
+
+a {
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+// Thiết bị cảm ứng: chữ trong ô nhập >= 16px để iOS không tự phóng to trang khi chạm vào
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  .ant-input,
+  .ant-input-number-input,
+  .ant-select-selection-search-input {
+    font-size: 16px !important;
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 2000;
+  background: var(--surface);
+  padding: 8px 12px;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+
+  &:focus {
+    top: 8px;
+  }
+}
+
+// ---------- Khung trang ----------
+.layout-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  // phần tử đang trượt vào (GSAP) không tạo thanh cuộn ngang
+  overflow-x: clip;
+}
+
+.site-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px;
+
+  @media (min-width: 768px) {
+    padding: 0 24px;
+  }
+}
+
+.site-main {
+  flex: 1;
+  padding: 16px 0 40px;
+  outline: none;
+}
+
+// Lần vẽ đầu tiên (GSAP chưa nạp): hiện nhẹ bằng CSS. Không dùng fill-mode để sau đó GSAP điều khiển được.
+.page-transition.is-first {
+  animation: page-in 0.35s ease-out;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+// Thanh tiến trình mảnh trên cùng khi chuyển trang chậm (mạng yếu)
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 1100;
+  background: var(--brand);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+
+  &.is-active {
+    opacity: 1;
+    animation: route-progress 1.4s ease-out infinite;
+  }
+}
+
+@keyframes route-progress {
+  0% {
+    transform: scaleX(0.05);
+  }
+  70% {
+    transform: scaleX(0.8);
+  }
+  100% {
+    transform: scaleX(0.95);
+  }
+}
+
+// Đang tải dữ liệu mới, tạm hiện kết quả cũ
+.is-stale {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 16px;
+
+  @media (min-width: 768px) {
+    padding: 20px;
+  }
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  a {
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
+
+.page-head {
+  margin-bottom: 16px;
+
+  h1 {
+    font-size: clamp(20px, 3vw, 26px);
+    margin: 0;
+  }
+
+  p {
+    color: var(--muted);
+    margin: 4px 0 0;
+  }
+}
+
+.crumbs {
+  margin-bottom: 12px;
+  overflow: hidden;
+
+  ol {
+    flex-wrap: nowrap;
+  }
+
+  li:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.aside-title {
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+
+.radio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// ---------- Header ----------
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  transition: box-shadow 0.2s;
+
+  &.is-scrolled {
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  // điện thoại: header trượt ẩn/hiện theo hướng cuộn (GSAP đổi transform)
+  @media (max-width: $mobile) {
+    will-change: transform;
+  }
+
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: var(--header-h);
+  }
+
+  .site-header__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--brand);
+    white-space: nowrap;
+
+    img {
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  .site-header__nav {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+
+    a {
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s;
+
+      &.active {
+        color: var(--brand-dark);
+        background: var(--brand-soft);
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--brand-dark);
+          background: var(--brand-soft);
+        }
+      }
+    }
+  }
+
+  .site-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .site-header__account {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    max-width: 240px;
+  }
+
+  .site-header__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 150px;
+  }
+
+  .site-header__placeholder {
+    display: inline-block;
+    width: 180px;
+    height: 32px;
+    border-radius: 8px;
+    background: #f1f3f4;
+  }
+
+  .site-header__burger {
+    display: none;
+  }
+
+  // máy tính bảng dọc + điện thoại: menu gọn vào nút, điều hướng chính nằm ở thanh tab / ngăn kéo
+  @media (max-width: $tablet) {
+    .site-header__nav,
+    .site-header__actions .hide-mobile {
+      display: none;
+    }
+
+    .site-header__burger {
+      display: inline-flex;
+      width: 44px;
+      height: 44px;
+    }
+  }
+}
+
+.mobile-nav {
+  a {
+    display: block;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  .mobile-nav__user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 4px 16px;
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+
+    > div {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+// ---------- Thanh tab dưới đáy (điện thoại) ----------
+.tab-bar {
+  display: none;
+}
+
+@media (max-width: $mobile) {
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 95;
+    display: grid;
+    grid-template-columns: repeat(var(--tabs, 5), 1fr);
+    height: calc(var(--tab-h) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .tab-bar__indicator {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: calc(100% / var(--tabs, 5));
+    height: 3px;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+    will-change: transform;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0 22%;
+      border-radius: 0 0 3px 3px;
+      background: var(--brand);
+    }
+  }
+
+  .tab-bar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.2;
+
+    &.is-active {
+      color: var(--brand-dark);
+      font-weight: 600;
+    }
+  }
+
+  .tab-bar__icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .has-tab-bar .site-footer {
+    padding-bottom: calc(var(--tab-h) + var(--safe-bottom) + 16px);
+  }
+}
+
+// ---------- Footer ----------
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 32px 0 16px;
+  color: var(--muted);
+
+  .site-footer__grid {
+    display: grid;
+    grid-template-columns: 2fr repeat(3, 1fr);
+    gap: 24px;
+
+    @media (max-width: $tablet) {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 420px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  h4 {
+    color: var(--text);
+    margin: 0 0 8px;
+  }
+
+  a {
+    display: block;
+    padding: 4px 0;
+    color: var(--muted);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--brand-dark);
+      }
+    }
+
+    @media (pointer: coarse) {
+      padding: 8px 0;
+    }
+  }
+
+  .site-footer__copy {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 13px;
+  }
+}
+
+// ---------- Hero / ô tìm kiếm ----------
+.hero {
+  background: linear-gradient(135deg, #0b3d2c, #00b14f);
+  color: #fff;
+  padding: 44px 0;
+  margin: -16px 0 24px;
+
+  @media (max-width: $mobile) {
+    padding: 28px 0;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: clamp(22px, 4.2vw, 36px);
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 0 0 20px;
+    opacity: 0.92;
+  }
+
+  .hero__chips {
+    @media (max-width: $mobile) {
+      // điện thoại: 1 hàng vuốt ngang thay vì xuống nhiều dòng
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-right: -16px;
+      padding-right: 16px;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+  }
+
+  .hero__chip {
+    flex: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 13px;
+    transition: background-color 0.15s;
+
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(255, 255, 255, 0.28);
+      }
+    }
+  }
+}
+
+.search-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px auto;
+  gap: 8px;
+  background: var(--surface);
+  padding: 8px;
+  border-radius: 12px;
+
+  @media (max-width: $tablet) {
+    grid-template-columns: minmax(0, 1fr) 200px auto;
+  }
+
+  @media (max-width: $mobile) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.home-sections {
+  display: grid;
+  gap: 32px;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+.category-card {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 600;
+  transition: border-color 0.15s, color 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--brand);
+      color: var(--brand-dark);
+    }
+  }
+}
+
+// ---------- Trang tìm việc ----------
+.job-search__box {
+  margin-bottom: 16px;
+
+  .search-bar {
+    border: 1px solid var(--border);
+  }
+}
+
+.job-search {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  .job-search__filters {
+    position: sticky;
+    top: calc(var(--header-h) + 16px);
+    max-height: calc(100vh - var(--header-h) - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .job-search__toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    scroll-margin-top: calc(var(--header-h) + 12px);
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+      min-width: 0;
+    }
+
+    .muted {
+      font-weight: 400;
+    }
+  }
+
+  .job-search__tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  @media (max-width: $tablet) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .job-search__filters {
+      display: none;
+    }
+  }
+
+  // máy tính bảng: không còn cột bộ lọc nên xếp thẻ việc 2 cột
+  @media (min-width: 768px) and (max-width: $tablet) {
+    .job-list {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: $mobile) {
+    .job-search__tools {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+}
+
+.filter-mobile-btn {
+  display: none;
+
+  @media (max-width: $tablet) {
+    display: inline-flex;
+  }
+}
+
+.filter-group {
+  margin: 0 0 16px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+
+  .filter-group__title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    padding: 0;
+  }
+
+  .ant-checkbox-group,
+  .ant-radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  @media (pointer: coarse) {
+    .ant-checkbox-group,
+    .ant-radio-group {
+      gap: 14px;
+    }
+  }
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+
+  .ant-tag {
+    margin: 0;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+
+  @media (max-width: $mobile) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: -16px;
+    padding-right: 16px;
+
+    > * {
+      flex: none;
+    }
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+// Tấm trượt từ dưới lên (bộ lọc trên điện thoại)
+.sheet .ant-drawer-content {
+  border-radius: 16px 16px 0 0;
+}
+
+.sheet .ant-drawer-footer {
+  padding-bottom: calc(12px + var(--safe-bottom));
+}
+
+// ---------- Thẻ việc làm ----------
+.job-list {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  transition: opacity 0.15s;
+
+  &.job-list--grid {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+
+    @media (max-width: $mobile) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.job-item {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  position: relative;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--brand);
+      box-shadow: 0 4px 16px rgba(0, 177, 79, 0.12);
+    }
+  }
+
+  &.job-item--skeleton {
+    align-items: flex-start;
+  }
+
+  .job-item__logo {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  }
+
+  .job-item__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .job-item__title {
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.35;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+
+    // cả thẻ bấm được (vùng chạm lớn), nút lưu vẫn nằm trên
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--brand-dark);
+      }
+    }
+  }
+
+  .job-item__company {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 2px 0 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .job-item__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .ant-tag {
+      margin: 0;
+    }
+  }
+
+  .job-item__salary {
+    color: var(--brand-dark);
+    font-weight: 600;
+    background: var(--brand-soft);
+    border-color: transparent;
+  }
+
+  .job-item__save {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+
+    .ant-btn {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  @media (max-width: $mobile) {
+    padding: 12px;
+
+    .job-item__logo {
+      flex-basis: 56px;
+      width: 56px;
+      height: 56px;
+    }
+
+    .job-item__title {
+      font-size: 15px;
+    }
+  }
+}
+
+.save-job--block {
+  display: block;
+}
+
+// ---------- Chi tiết việc làm / công ty ----------
+.job-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+
+  > * {
+    min-width: 0;
+  }
+
+  .card + .card {
+    margin-top: 16px;
+  }
+
+  h1 {
+    font-size: clamp(20px, 3vw, 26px);
+    margin: 0 0 4px;
+  }
+
+  h2 {
+    font-size: 18px;
+    border-left: 4px solid var(--brand);
+    padding-left: 8px;
+    margin: 20px 0 10px;
+
+    &.aside-title {
+      border: 0;
+      padding: 0;
+      margin: 0 0 12px;
+    }
+  }
+
+  .job-detail__company {
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .job-detail__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 12px 0 16px;
+    padding: 12px;
+    background: #f9fafb;
+    border-radius: 8px;
+
+    .fact-label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .fact-value {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .salary {
+      color: var(--brand-dark);
+    }
+
+    @media (max-width: 575px) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .job-detail__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .job-detail__apply {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  @media (max-width: $tablet) {
+    grid-template-columns: minmax(0, 1fr);
+    // chừa chỗ cho thanh hành động cố định ở đáy
+    padding-bottom: calc(64px + var(--safe-bottom));
+
+    .job-detail__apply {
+      display: none;
+    }
+
+    .job-detail__actions > * {
+      flex: 1;
+    }
+
+    .job-detail__actions .ant-btn {
+      width: 100%;
+    }
+  }
+}
+
+// Thanh hành động cố định ở đáy (điện thoại / máy tính bảng dọc)
+.action-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+
+  .action-bar__main {
+    flex: 1;
+  }
+
+  .save-job .ant-btn {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+  }
+}
+
+.rich-text {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  ul,
+  ol {
+    padding-left: 22px;
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+}
+
+.company-box {
+  text-align: center;
+
+  img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .company-box__name {
+    font-weight: 600;
+    margin: 8px 0 12px;
+  }
+}
+
+.company-head {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+
+  img {
+    flex: none;
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  h1 {
+    font-size: clamp(20px, 3vw, 26px);
+    margin: 0;
+  }
+
+  p {
+    margin: 6px 0 0;
+  }
+
+  @media (max-width: $mobile) {
+    img {
+      width: 64px;
+      height: 64px;
+    }
+  }
+}
+
+.company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+.company-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--brand);
+      box-shadow: 0 4px 16px rgba(0, 177, 79, 0.12);
+    }
+  }
+
+  .company-card__logo {
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  }
+
+  .company-card__name {
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+// ---------- Trang ứng viên ----------
+.applied-list {
+  display: grid;
+  gap: 10px;
+}
+
+.applied-card {
+  padding: 14px;
+
+  .applied-card__title {
+    font-weight: 600;
+    font-size: 15px;
+  }
+
+  .applied-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    font-size: 13px;
+
+    .ant-tag {
+      margin: 0;
+    }
+
+    a {
+      margin-left: auto;
+      padding: 6px 0;
+    }
+  }
+}
+
+.profile-form {
+  max-width: 760px;
+}
+
+.profile-avatar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+// ---------- Đăng nhập / đăng ký ----------
+.auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--bg);
+
+  .auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 28px 24px;
+
+    &.auth-card--wide {
+      max-width: 540px;
+    }
+  }
+
+  .auth-card__brand {
+    display: block;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 24px;
+    margin: 0 0 4px;
+  }
+
+  .auth-card__sub {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .auth-card__error {
+    margin-bottom: 16px;
+  }
+
+  .auth-card__aside-link {
+    text-align: right;
+    margin: -8px 0 12px;
+  }
+
+  .auth-card__footer {
+    text-align: center;
+    margin-top: 16px;
+  }
+
+  // điện thoại: form chiếm trọn màn hình, không viền (dễ chạm, không lãng phí lề)
+  @media (max-width: 480px) {
+    align-items: stretch;
+    padding: 0;
+    background: var(--surface);
+
+    .auth-card {
+      max-width: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 32px 20px calc(24px + var(--safe-bottom));
+    }
+  }
+}
+
+// ---------- Chat / gọi video ----------
+.chat-list {
+  display: grid;
+  gap: 10px;
+}
+
+.chat-list__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .chat-list__info {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.chat-page {
+  .chat-page__bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .chat-page__body {
+    height: min(72vh, 720px);
+    padding: 0;
+    overflow: hidden;
+
+    .str-chat,
+    .str-chat__channel {
+      height: 100%;
+    }
+  }
+
+  @media (max-width: $mobile) {
+    padding: 0;
+
+    .chat-page__bar {
+      padding: 0 8px;
+    }
+
+    .chat-page__body {
+      height: calc(100dvh - var(--header-h) - 76px);
+      border-radius: 0;
+      border-left: 0;
+      border-right: 0;
+    }
+  }
+}
+
+.call-page {
+  .call-page__stage {
+    height: calc(100dvh - var(--header-h) - 56px);
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// ---------- In trang (in tin tuyển dụng) ----------
+@media print {
+  .site-header,
+  .site-footer,
+  .tab-bar,
+  .action-bar,
+  .route-progress,
+  .job-detail__actions,
+  .job-detail__aside {
+    display: none !important;
+  }
+
+  .job-detail {
+    display: block;
+    padding: 0;
+  }
+
+  body {
+    background: #fff;
+  }
+}
+
+// ---------- Người dùng bật "giảm chuyển động" ----------
+// GSAP đã tự bỏ qua (gsap.matchMedia); phần này tắt nốt chuyển động CSS.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// ---------- Khu quản trị ----------
+.layout-admin {
+  .admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+    padding: 0 20px;
+    font-weight: 800;
+    color: var(--brand);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .admin-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    line-height: 1.4;
+    padding: 0 16px 0 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .admin-header__role {
+    margin-right: auto;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .admin-header__name {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @media (max-width: 480px) {
+      display: none;
+    }
+  }
+
+  .admin-content {
+    padding: 16px;
+    min-width: 0;
+
+    @media (max-width: $mobile) {
+      padding: 8px;
+    }
+  }
+}
+
+.admin-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--brand);
+}

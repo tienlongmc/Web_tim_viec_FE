@@ -93,11 +93,23 @@ export interface IJob {
   };
   location: string;
   salary: number;
+  /** Khoảng lương (VND). BE go-live/optimize */
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryNegotiable?: boolean;
+  /** Số năm kinh nghiệm tối thiểu */
+  experience?: number;
+  workType?: "FULL_TIME" | "PART_TIME" | "REMOTE" | "INTERN" | "FREELANCE" | string;
+  category?: string;
+  /** HTML, chỉ có ở GET /jobs/:id */
+  benefits?: string;
+  requirements?: string;
+  slug?: string;
   quantity: number;
   level: string;
   description: string;
-  startDate: Date;
-  endDate: Date;
+  startDate: Date | string;
+  endDate: Date | string;
   isActive: boolean;
 
   createdBy?: string;
@@ -176,4 +188,32 @@ export interface ISubscribers {
   deletedAt?: boolean | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface ICvItem {
+  name: string;
+  url: string;
+}
+
+/** GET/PATCH /api/v1/users/profile */
+export interface IUserProfile {
+  _id?: string;
+  name: string;
+  email?: string;
+  age?: number;
+  gender?: string;
+  address?: string;
+  phone?: string;
+  avatar?: string;
+  skills?: string[];
+  experience?: string;
+  education?: string;
+  expectedSalary?: number;
+  cvs?: ICvItem[];
+}
+
+export interface IJobSuggest {
+  _id: string;
+  name: string;
+  slug?: string;
 }

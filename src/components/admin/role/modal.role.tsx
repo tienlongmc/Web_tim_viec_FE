@@ -1,14 +1,13 @@
 import { FooterToolbar, ModalForm, ProCard, ProFormSwitch, ProFormText, ProFormTextArea } from "@ant-design/pro-components";
 import { Col, Form, Row, message, notification } from "antd";
-import { isMobile } from 'react-device-detect';
 import { callCreateRole, callFetchPermission, callUpdateRole } from "@/config/api";
 import { IPermission } from "@/types/backend";
 import { CheckSquareOutlined } from "@ant-design/icons";
 import ModuleApi from "./module.api";
 import { useState, useEffect } from 'react';
-import _ from 'lodash';
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { resetSingleRole } from "@/redux/slice/roleSlide";
+import { useOpenSession } from "@/hooks/use-open-session";
 
 interface IProps {
     openModal: boolean;
@@ -18,7 +17,7 @@ interface IProps {
 
 
 
-const ModalRole = (props: IProps) => {
+const RoleForm = (props: IProps) => {
     const { openModal, setOpenModal, reloadTable } = props;
     const singleRole = useAppSelector(state => state.role.singleRole);
     const dispatch = useAppDispatch();
@@ -30,21 +29,28 @@ const ModalRole = (props: IProps) => {
         permissions: IPermission[]
     }[] | null>(null);
 
-    const groupByPermission = (data: any) => {
-        return _(data)
-            .groupBy(x => x.module)
-            .map((value, key) => {
-                return { module: key, permissions: value as IPermission[] };
-            })
-            .value();
+    /** Gom quyền theo module (không dùng lodash để chunk trang này nhẹ) */
+    const groupByPermission = (data: (IPermission | string)[] | undefined) => {
+        const groups = new Map<string, IPermission[]>();
+        (data ?? []).forEach((p) => {
+            if (typeof p === "string") return;
+            const key = p.module ?? "";
+            groups.set(key, [...(groups.get(key) ?? []), p]);
+        });
+        return [...groups.entries()].map(([module, permissions]) => ({ module, permissions }));
     }
 
     useEffect(() => {
         const init = async () => {
-            const res = await callFetchPermission(`current=1&pageSize=100`);
-            if (res.data?.result) {
-                setListPermissions(groupByPermission(res.data?.result))
+            // lấy đủ mọi trang: quyền nào không hiện ở đây thì khi lưu vai trò sẽ bị gỡ khỏi vai trò đó
+            const all: IPermission[] = [];
+            for (let page = 1; page <= 20; page++) {
+                const res = await callFetchPermission(`current=${page}&pageSize=100`);
+                if (!res.data?.result) break;
+                all.push(...res.data.result);
+                if (page >= (res.data.meta?.pages ?? 1)) break;
             }
+            if (all.length) setListPermissions(groupByPermission(all));
         }
         init();
     }, [])
@@ -96,7 +102,7 @@ const ModalRole = (props: IProps) => {
             }
             const res = await callUpdateRole(role, singleRole._id);
             if (res.data) {
-                message.success("Cập nhật role thành công");
+                message.success("Cập nhật vai trò thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -112,7 +118,7 @@ const ModalRole = (props: IProps) => {
             }
             const res = await callCreateRole(role);
             if (res.data) {
-                message.success("Thêm mới role thành công");
+                message.success("Thêm vai trò thành công");
                 handleReset();
                 reloadTable();
             } else {
@@ -133,13 +139,13 @@ const ModalRole = (props: IProps) => {
     return (
         <>
             <ModalForm
-                title={<>{singleRole?._id ? "Cập nhật Role" : "Tạo mới Role"}</>}
+                title={<>{singleRole?._id ? "Cập nhật vai trò" : "Thêm vai trò"}</>}
                 open={openModal}
                 modalProps={{
                     onCancel: () => { handleReset() },
                     afterClose: () => handleReset(),
                     destroyOnClose: true,
-                    width: isMobile ? "100%" : 900,
+                    width: "min(900px, 100%)",
                     keyboard: false,
                     maskClosable: false,
 
@@ -162,20 +168,20 @@ const ModalRole = (props: IProps) => {
                 <Row gutter={16}>
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormText
-                            label="Tên Role"
+                            label="Tên vai trò"
                             name="name"
                             rules={[
                                 { required: true, message: 'Vui lòng không bỏ trống' },
                             ]}
-                            placeholder="Nhập name"
+                            placeholder="Nhập tên vai trò"
                         />
                     </Col>
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormSwitch
                             label="Trạng thái"
                             name="isActive"
-                            checkedChildren="ACTIVE"
-                            unCheckedChildren="INACTIVE"
+                            checkedChildren="Bật"
+                            unCheckedChildren="Tắt"
                             initialValue={true}
                             fieldProps={{
                                 defaultChecked: true,
@@ -185,10 +191,10 @@ const ModalRole = (props: IProps) => {
 
                     <Col span={24}>
                         <ProFormTextArea
-                            label="Miêu tả"
+                            label="Mô tả"
                             name="description"
                             rules={[{ required: true, message: 'Vui lòng không bỏ trống' }]}
-                            placeholder="Nhập miêu tả role"
+                            placeholder="Vai trò này dành cho ai, được làm những gì"
                             fieldProps={{
                                 autoSize: { minRows: 2 }
                             }}
@@ -217,5 +223,14 @@ const ModalRole = (props: IProps) => {
         </>
     )
 }
+
+/**
+ * Mỗi lần mở là một form mới hoàn toàn. Form cũ giữ lại giá trị của lần mở trước:
+ * sửa một mục rồi bấm "Thêm mới" thì các ô vẫn còn dữ liệu của mục vừa sửa.
+ */
+const ModalRole = (props: IProps) => {
+    const session = useOpenSession(props.openModal);
+    return <RoleForm key={session} {...props} />;
+};
 
 export default ModalRole;
