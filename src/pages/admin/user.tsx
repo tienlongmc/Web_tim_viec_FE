@@ -30,7 +30,7 @@ const UserPage = () => {
         if (_id) {
             const res = await callDeleteUser(_id);
             if (res && res.data) {
-                message.success('Xóa User thành công');
+                message.success('Đã xóa người dùng');
                 reloadTable();
             } else {
                 notification.error({
@@ -47,7 +47,7 @@ const UserPage = () => {
 
     const columns: ProColumns<IUser>[] = [
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
@@ -63,7 +63,7 @@ const UserPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
@@ -74,7 +74,7 @@ const UserPage = () => {
         },
 
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -86,7 +86,7 @@ const UserPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -99,7 +99,7 @@ const UserPage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -188,7 +188,7 @@ const UserPage = () => {
             >
                 <DataTable<IUser>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Users"
+                    headerTitle="Danh sách người dùng"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -204,7 +204,7 @@ const UserPage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

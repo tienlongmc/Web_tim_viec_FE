@@ -1,12 +1,10 @@
 import { FooterToolbar, ModalForm, ProCard, ProFormSwitch, ProFormText, ProFormTextArea } from "@ant-design/pro-components";
 import { Col, Form, Row, message, notification } from "antd";
-import { isMobile } from 'react-device-detect';
 import { callCreateRole, callFetchPermission, callUpdateRole } from "@/config/api";
 import { IPermission } from "@/types/backend";
 import { CheckSquareOutlined } from "@ant-design/icons";
 import ModuleApi from "./module.api";
 import { useState, useEffect } from 'react';
-import _ from 'lodash';
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { resetSingleRole } from "@/redux/slice/roleSlide";
 
@@ -30,13 +28,15 @@ const ModalRole = (props: IProps) => {
         permissions: IPermission[]
     }[] | null>(null);
 
-    const groupByPermission = (data: any) => {
-        return _(data)
-            .groupBy(x => x.module)
-            .map((value, key) => {
-                return { module: key, permissions: value as IPermission[] };
-            })
-            .value();
+    /** Gom quyền theo module (không dùng lodash để chunk trang này nhẹ) */
+    const groupByPermission = (data: (IPermission | string)[] | undefined) => {
+        const groups = new Map<string, IPermission[]>();
+        (data ?? []).forEach((p) => {
+            if (typeof p === "string") return;
+            const key = p.module ?? "";
+            groups.set(key, [...(groups.get(key) ?? []), p]);
+        });
+        return [...groups.entries()].map(([module, permissions]) => ({ module, permissions }));
     }
 
     useEffect(() => {
@@ -139,7 +139,7 @@ const ModalRole = (props: IProps) => {
                     onCancel: () => { handleReset() },
                     afterClose: () => handleReset(),
                     destroyOnClose: true,
-                    width: isMobile ? "100%" : 900,
+                    width: "min(900px, 100%)",
                     keyboard: false,
                     maskClosable: false,
 
@@ -174,8 +174,8 @@ const ModalRole = (props: IProps) => {
                         <ProFormSwitch
                             label="Trạng thái"
                             name="isActive"
-                            checkedChildren="ACTIVE"
-                            unCheckedChildren="INACTIVE"
+                            checkedChildren="Bật"
+                            unCheckedChildren="Tắt"
                             initialValue={true}
                             fieldProps={{
                                 defaultChecked: true,

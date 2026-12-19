@@ -28,7 +28,7 @@ const CompanyPage = () => {
         if (_id) {
             const res = await callDeleteCompany(_id);
             if (res && res.data) {
-                message.success('Xóa Company thành công');
+                message.success('Đã xóa công ty');
                 reloadTable();
             } else {
                 notification.error({
@@ -58,7 +58,7 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
@@ -71,18 +71,18 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
         {
-            title: 'Address',
+            title: 'Địa chỉ',
             dataIndex: 'address',
             sorter: true,
         },
 
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -94,7 +94,7 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -107,7 +107,7 @@ const CompanyPage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -196,7 +196,7 @@ const CompanyPage = () => {
             >
                 <DataTable<ICompany>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Công Ty"
+                    headerTitle="Danh sách công ty"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -212,7 +212,7 @@ const CompanyPage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

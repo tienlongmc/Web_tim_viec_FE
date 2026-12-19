@@ -2,14 +2,12 @@ import { CheckSquareOutlined, LoadingOutlined, PlusOutlined } from "@ant-design/
 import { FooterToolbar, ModalForm, ProCard, ProFormText, ProFormTextArea } from "@ant-design/pro-components";
 import { Col, ConfigProvider, Form, Modal, Row, Upload, message, notification } from "antd";
 import 'styles/reset.scss';
-import { isMobile } from 'react-device-detect';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import { useEffect, useState } from "react";
 import { callCreateCompany, callUpdateCompany, callUploadSingleFile } from "@/config/api";
 import { ICompany } from "@/types/backend";
 import { v4 as uuidv4 } from 'uuid';
-import enUS from 'antd/lib/locale/en_US';
 
 interface IProps {
     openModal: boolean;
@@ -177,7 +175,7 @@ const ModalCompany = (props: IProps) => {
                             onCancel: () => { handleReset() },
                             afterClose: () => handleReset(),
                             destroyOnClose: true,
-                            width: isMobile ? "100%" : 900,
+                            width: "min(900px, 100%)",
                             footer: null,
                             keyboard: false,
                             maskClosable: false,
@@ -223,7 +221,7 @@ const ModalCompany = (props: IProps) => {
                                         }
                                     }]}
                                 >
-                                    <ConfigProvider locale={enUS}>
+                                    <>
                                         <Upload
                                             name="logo"
                                             listType="picture-card"
@@ -253,7 +251,7 @@ const ModalCompany = (props: IProps) => {
                                                 <div style={{ marginTop: 8 }}>Upload</div>
                                             </div>
                                         </Upload>
-                                    </ConfigProvider>
+                                    </>
                                 </Form.Item>
 
                             </Col>

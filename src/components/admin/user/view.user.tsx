@@ -14,7 +14,7 @@ const ViewDetailUser = (props: IProps) => {
     return (
         <>
             <Drawer
-                title="Thông Tin User"
+                title="Thông tin người dùng"
                 placement="right"
                 onClose={() => { onClose(false); setDataInit(null) }}
                 open={open}

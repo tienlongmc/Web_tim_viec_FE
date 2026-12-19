@@ -31,7 +31,7 @@ const PermissionPage = () => {
         if (_id) {
             const res = await callDeletePermission(_id);
             if (res && res.data) {
-                message.success('Xóa Permission thành công');
+                message.success('Đã xóa quyền hạn');
                 reloadTable();
             } else {
                 notification.error({
@@ -48,7 +48,7 @@ const PermissionPage = () => {
 
     const columns: ProColumns<IPermission>[] = [
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
@@ -64,7 +64,7 @@ const PermissionPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
@@ -74,7 +74,7 @@ const PermissionPage = () => {
             sorter: true,
         },
         {
-            title: 'Method',
+            title: 'Phương thức',
             dataIndex: 'method',
             sorter: true,
             render(dom, entity, index, action, schema) {
@@ -89,7 +89,7 @@ const PermissionPage = () => {
             sorter: true,
         },
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -101,7 +101,7 @@ const PermissionPage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -114,7 +114,7 @@ const PermissionPage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -210,7 +210,7 @@ const PermissionPage = () => {
             >
                 <DataTable<IPermission>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Permissions (Quyền Hạn)"
+                    headerTitle="Danh sách quyền hạn"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -226,7 +226,7 @@ const PermissionPage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

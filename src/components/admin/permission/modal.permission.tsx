@@ -1,6 +1,5 @@
 import { ModalForm, ProFormSelect, ProFormText } from "@ant-design/pro-components";
 import { Col, Form, Row, message, notification } from "antd";
-import { isMobile } from 'react-device-detect';
 import { callCreatePermission, callUpdatePermission } from "@/config/api";
 import { IPermission } from "@/types/backend";
 import { ALL_MODULES } from "@/config/permissions";
@@ -75,7 +74,7 @@ const ModalPermission = (props: IProps) => {
                     onCancel: () => { handleReset() },
                     afterClose: () => handleReset(),
                     destroyOnClose: true,
-                    width: isMobile ? "100%" : 900,
+                    width: "min(900px, 100%)",
                     keyboard: false,
                     maskClosable: false,
                     okText: <>{dataInit?._id ? "Cập nhật" : "Tạo mới"}</>,
@@ -112,7 +111,7 @@ const ModalPermission = (props: IProps) => {
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormSelect
                             name="method"
-                            label="Method"
+                            label="Phương thức"
                             valueEnum={{
                                 GET: 'GET',
                                 POST: 'POST',
@@ -120,7 +119,7 @@ const ModalPermission = (props: IProps) => {
                                 PATCH: 'PATCH',
                                 DELETE: 'DELETE',
                             }}
-                            placeholder="Please select a method"
+                            placeholder="Chọn phương thức"
                             rules={[{ required: true, message: 'Vui lòng chọn method!' }]}
                         />
                     </Col>
@@ -129,7 +128,7 @@ const ModalPermission = (props: IProps) => {
                             name="module"
                             label="Thuộc Module"
                             valueEnum={ALL_MODULES}
-                            placeholder="Please select a module"
+                            placeholder="Chọn module"
                             rules={[{ required: true, message: 'Vui lòng chọn module!' }]}
                         />
                     </Col>

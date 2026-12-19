@@ -47,7 +47,7 @@ const ResumePage = () => {
     if (_id) {
       const res = await callDeleteResume(_id);
       if (res && res.data) {
-        message.success("Xóa Resume thành công");
+        message.success("Đã xóa hồ sơ");
         reloadTable();
       } else {
         notification.error({
@@ -64,7 +64,7 @@ const ResumePage = () => {
 
   const columns: ProColumns<IResume>[] = [
     {
-      title: "Id",
+      title: "Mã",
       dataIndex: "_id",
       width: 250,
       render: (text, record, index, action) => {
@@ -83,7 +83,7 @@ const ResumePage = () => {
       hideInSearch: true,
     },
     {
-      title: "Trạng Thái",
+      title: "Trạng thái",
       dataIndex: "status",
       sorter: true,
       renderFormItem: (item, props, form) => (
@@ -103,18 +103,18 @@ const ResumePage = () => {
     },
 
     {
-      title: "Job",
+      title: "Vị trí",
       dataIndex: ["jobId", "name"],
       hideInSearch: true,
     },
     {
-      title: "Company",
+      title: "Công ty",
       dataIndex: ["companyId", "name"],
       hideInSearch: true,
     },
 
     {
-      title: "CreatedAt",
+      title: "Ngày tạo",
       dataIndex: "createdAt",
       width: 200,
       sorter: true,
@@ -124,7 +124,7 @@ const ResumePage = () => {
       hideInSearch: true,
     },
     {
-      title: "UpdatedAt",
+      title: "Ngày cập nhật",
       dataIndex: "updatedAt",
       width: 200,
       sorter: true,
@@ -135,7 +135,7 @@ const ResumePage = () => {
     },
     // {
 
-    //     title: 'Actions',
+    //     title: 'Thao tác',
     //     hideInSearch: true,
     //     width: 50,
     //     render: (_value, entity, _index, _action) => (
@@ -215,7 +215,7 @@ const ResumePage = () => {
       <Access permission={ALL_PERMISSIONS.RESUMES.GET_PAGINATE}>
         <DataTable<IResume>
           actionRef={tableRef}
-          headerTitle="Danh sách Resumes"
+          headerTitle="Danh sách hồ sơ ứng tuyển"
           rowKey="_id"
           loading={isFetching}
           columns={columns}
@@ -227,7 +227,6 @@ const ResumePage = () => {
             }
             const query = buildQuery(queryParams, sort, filter);
             dispatch(fetchResume({ query })).then((result) => {
-              console.log("🔹 Danh sách cv sau khi fetch:", result);
             });
           }}
           scroll={{ x: true }}
@@ -240,7 +239,7 @@ const ResumePage = () => {
               return (
                 <div>
                   {" "}
-                  {range[0]}-{range[1]} trên {total} rows
+                  {range[0]}-{range[1]} trên {total} dòng
                 </div>
               );
             },

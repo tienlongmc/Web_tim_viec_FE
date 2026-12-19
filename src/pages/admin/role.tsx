@@ -27,7 +27,7 @@ const RolePage = () => {
         if (_id) {
             const res = await callDeleteRole(_id);
             if (res && res.data) {
-                message.success('Xóa Role thành công');
+                message.success('Đã xóa vai trò');
                 reloadTable();
             } else {
                 notification.error({
@@ -44,7 +44,7 @@ const RolePage = () => {
 
     const columns: ProColumns<IRole>[] = [
         {
-            title: 'Id',
+            title: 'Mã',
             dataIndex: '_id',
             width: 250,
             render: (text, record, index, action) => {
@@ -57,7 +57,7 @@ const RolePage = () => {
             hideInSearch: true,
         },
         {
-            title: 'Name',
+            title: 'Tên',
             dataIndex: 'name',
             sorter: true,
         },
@@ -67,14 +67,14 @@ const RolePage = () => {
             render(dom, entity, index, action, schema) {
                 return <>
                     <Tag color={entity.isActive ? "lime" : "red"} >
-                        {entity.isActive ? "ACTIVE" : "INACTIVE"}
+                        {entity.isActive ? "Đang bật" : "Đã tắt"}
                     </Tag>
                 </>
             },
             hideInSearch: true,
         },
         {
-            title: 'CreatedAt',
+            title: 'Ngày tạo',
             dataIndex: 'createdAt',
             width: 200,
             sorter: true,
@@ -86,7 +86,7 @@ const RolePage = () => {
             hideInSearch: true,
         },
         {
-            title: 'UpdatedAt',
+            title: 'Ngày cập nhật',
             dataIndex: 'updatedAt',
             width: 200,
             sorter: true,
@@ -99,7 +99,7 @@ const RolePage = () => {
         },
         {
 
-            title: 'Actions',
+            title: 'Thao tác',
             hideInSearch: true,
             width: 50,
             render: (_value, entity, _index, _action) => (
@@ -182,7 +182,7 @@ const RolePage = () => {
             >
                 <DataTable<IRole>
                     actionRef={tableRef}
-                    headerTitle="Danh sách Roles (Vai Trò)"
+                    headerTitle="Danh sách vai trò"
                     rowKey="_id"
                     loading={isFetching}
                     columns={columns}
@@ -198,7 +198,7 @@ const RolePage = () => {
                             pageSize: meta.pageSize,
                             showSizeChanger: true,
                             total: meta.total,
-                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} rows</div>) }
+                            showTotal: (total, range) => { return (<div> {range[0]}-{range[1]} trên {total} dòng</div>) }
                         }
                     }
                     rowSelection={false}

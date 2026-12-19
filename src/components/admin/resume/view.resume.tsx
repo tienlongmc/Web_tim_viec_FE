@@ -18,7 +18,6 @@ import { MessageOutlined, SendOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
 import { useAppSelector } from "@/redux/hooks";
 const { Option } = Select;
 const { TextArea } = Input;
@@ -125,7 +124,7 @@ const ViewDetailResume = (props: IProps) => {
     const status = form.getFieldValue("status");
     const res = await callUpdateResumeStatus(dataInit?._id, status);
     if (res.data) {
-      message.success("Update Resume status thành công!");
+      message.success("Đã cập nhật trạng thái hồ sơ");
       setDataInit(null);
       onClose(false);
       reloadTable();
@@ -154,11 +153,10 @@ const ViewDetailResume = (props: IProps) => {
       console.error("Update connected error:", err);
     }
   };
-  console.log("dataInit", dataInit);
   return (
     <>
       <Drawer
-        title="Thông Tin Resume"
+        title="Thông tin hồ sơ ứng tuyển"
         placement="right"
         onClose={() => {
           onClose(false);

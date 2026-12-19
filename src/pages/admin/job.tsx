@@ -40,13 +40,12 @@ const JobPage = () => {
   if (userRole === "HR") {
     companyId = user?.company._id;
   }
-  console.log("hiih: ", companyId);
   // console.log("user: ",user);
   const handleDeleteJob = async (_id: string | undefined) => {
     if (_id) {
       const res = await callDeleteJob(_id);
       if (res && res.data) {
-        message.success("Xóa Job thành công");
+        message.success("Đã xóa tin tuyển dụng");
         reloadTable();
       } else {
         notification.error({
@@ -73,7 +72,7 @@ const JobPage = () => {
       hideInSearch: true,
     },
     {
-      title: "Tên Job",
+      title: "Tiêu đề tin",
       dataIndex: "name",
       sorter: true,
     },
@@ -87,7 +86,7 @@ const JobPage = () => {
       },
     },
     {
-      title: "Level",
+      title: "Cấp bậc",
       dataIndex: "level",
       renderFormItem: (item, props, form) => (
         <ProFormSelect
@@ -109,7 +108,7 @@ const JobPage = () => {
       ),
     },
     {
-      title: "Tên Công Ty",
+      title: "Công ty",
       dataIndex: ["company", "name"], // Truy cập tên công ty từ `company.name`
       key: "company",
       sorter: true, // Nếu muốn sắp xếp theo tên công ty
@@ -122,7 +121,7 @@ const JobPage = () => {
         return (
           <>
             <Tag color={entity.isActive ? "lime" : "red"}>
-              {entity.isActive ? "ACTIVE" : "INACTIVE"}
+              {entity.isActive ? "Đang bật" : "Đã tắt"}
             </Tag>
           </>
         );
@@ -131,7 +130,7 @@ const JobPage = () => {
     },
 
     {
-      title: "CreatedAt",
+      title: "Ngày tạo",
       dataIndex: "createdAt",
       width: 200,
       sorter: true,
@@ -141,7 +140,7 @@ const JobPage = () => {
       hideInSearch: true,
     },
     {
-      title: "UpdatedAt",
+      title: "Ngày cập nhật",
       dataIndex: "updatedAt",
       width: 200,
       sorter: true,
@@ -151,7 +150,7 @@ const JobPage = () => {
       hideInSearch: true,
     },
     {
-      title: "Actions",
+      title: "Thao tác",
       hideInSearch: true,
       width: 50,
       render: (_value, entity, _index, _action) => (
@@ -171,8 +170,8 @@ const JobPage = () => {
           <Access permission={ALL_PERMISSIONS.JOBS.DELETE} hideChildren>
             <Popconfirm
               placement="leftTop"
-              title={"Xác nhận xóa job"}
-              description={"Bạn có chắc chắn muốn xóa job này ?"}
+              title={"Xác nhận xóa tin"}
+              description={"Bạn có chắc chắn muốn xóa tin tuyển dụng này?"}
               onConfirm={() => handleDeleteJob(entity._id)}
               okText="Xác nhận"
               cancelText="Hủy"
@@ -233,7 +232,7 @@ const JobPage = () => {
       <Access permission={ALL_PERMISSIONS.JOBS.GET_PAGINATE}>
         <DataTable<IJob>
           actionRef={tableRef}
-          headerTitle="Danh sách Jobs"
+          headerTitle="Danh sách tin tuyển dụng"
           rowKey="_id"
           loading={isFetching}
           columns={columns}
@@ -246,7 +245,6 @@ const JobPage = () => {
             // console.log("Query Params:", queryParams);
             const query = buildQuery(queryParams, sort, filter);
             dispatch(fetchJob({ query })).then((result) => {
-              console.log("🔹 Danh sách công việc sau khi fetch:", result);
             });
           }}
           scroll={{ x: true }}
@@ -259,7 +257,7 @@ const JobPage = () => {
               return (
                 <div>
                   {" "}
-                  {range[0]}-{range[1]} trên {total} rows
+                  {range[0]}-{range[1]} trên {total} dòng
                 </div>
               );
             },

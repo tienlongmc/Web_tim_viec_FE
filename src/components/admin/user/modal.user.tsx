@@ -1,6 +1,5 @@
 import { ModalForm, ProForm, ProFormDigit, ProFormSelect, ProFormText } from "@ant-design/pro-components";
 import { Col, Form, Row, message, notification } from "antd";
-import { isMobile } from 'react-device-detect';
 import { useState, useEffect } from "react";
 import { callCreateUser, callFetchCompany, callFetchRole, callUpdateUser } from "@/config/api";
 import { IUser } from "@/types/backend";
@@ -65,7 +64,6 @@ const ModalUser = (props: IProps) => {
                     name: company?.label ?? company.name
                 }
             }
-            console.log("_id: ",dataInit?._id)
             const res = await callUpdateUser(user, dataInit._id);
             if (res.data) {
                 message.success("Cập nhật user thành công");
@@ -152,7 +150,7 @@ const ModalUser = (props: IProps) => {
                     onCancel: () => { handleReset() },
                     afterClose: () => handleReset(),
                     destroyOnClose: true,
-                    width: isMobile ? "100%" : 900,
+                    width: "min(900px, 100%)",
                     keyboard: false,
                     maskClosable: false,
                     okText: <>{dataInit?._id ? "Cập nhật" : "Tạo mới"}</>,
@@ -179,7 +177,7 @@ const ModalUser = (props: IProps) => {
                     <Col lg={12} md={12} sm={24} xs={24}>
                         <ProFormText.Password
                             disabled={dataInit?._id ? true : false}
-                            label="Password"
+                            label="Mật khẩu"
                             name="password"
                             rules={[{ required: dataInit?._id ? false : true, message: 'Vui lòng không bỏ trống' }]}
                             placeholder="Nhập password"
@@ -210,7 +208,7 @@ const ModalUser = (props: IProps) => {
                                 FEMALE: 'Nữ',
                                 OTHER: 'Khác',
                             }}
-                            placeholder="Please select a gender"
+                            placeholder="Chọn giới tính"
                             rules={[{ required: true, message: 'Vui lòng chọn giới tính!' }]}
                         />
                     </Col>
