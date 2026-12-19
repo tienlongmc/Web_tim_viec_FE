@@ -41,6 +41,13 @@ const instance = axiosClient.create({
 
 export type RefreshResult = { access_token?: string; user?: unknown } | null;
 let refreshPromise: Promise<RefreshResult> | null = null;
+let lastRefreshStatus = 0;
+
+/**
+ * Mã HTTP của lần làm mới phiên gần nhất; 0 = không tới được máy chủ (mất mạng, máy chủ đang khởi động lại).
+ * Dùng để phân biệt "máy chủ trả lời là không có phiên" với "chưa hỏi được máy chủ".
+ */
+export const getLastRefreshStatus = () => lastRefreshStatus;
 
 /**
  * Làm mới phiên bằng cookie. Nhiều lời gọi cùng lúc dùng chung 1 promise.
@@ -48,14 +55,18 @@ let refreshPromise: Promise<RefreshResult> | null = null;
  */
 export const refreshAccessToken = (): Promise<RefreshResult> => {
   if (!refreshPromise) {
-    refreshPromise = (instance.get(REFRESH_URL, { noRefresh: true, skipAuth: true }) as unknown as Promise<{ data?: RefreshResult }>)
+    refreshPromise = (instance.get(REFRESH_URL, { noRefresh: true, skipAuth: true }) as unknown as Promise<{ statusCode?: number | string; data?: RefreshResult }>)
       .then((body) => {
+        lastRefreshStatus = Number(body?.statusCode) || 0;
         const token = body?.data?.access_token;
         if (!token) return null;
         setAccessToken(token);
         return body.data as RefreshResult;
       })
-      .catch(() => null)
+      .catch(() => {
+        lastRefreshStatus = 0;
+        return null;
+      })
       .finally(() => {
         refreshPromise = null;
       });

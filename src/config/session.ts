@@ -1,4 +1,4 @@
-import { refreshAccessToken } from "./axios-customize";
+import { getLastRefreshStatus, refreshAccessToken } from "./axios-customize";
 import { ensureCaps } from "./backend";
 import { getAccessToken, getSessionHint, isJwtExpired, readStoredToken, setAccessToken, setSessionHint, setTokenPersistence, takeUrlToken } from "./token";
 
@@ -50,6 +50,9 @@ export const restoreSession = async (): Promise<boolean> => {
       setSessionHint("1");
       return true;
     }
+    // Backend cũ không làm mới được phiên bằng cookie => không gọi /auth/refresh (chỉ sinh 1 request lỗi).
+    // Không ghi dấu "hết phiên": nếu vừa rồi chỉ là dò backend thất bại thì lần mở sau vẫn thử lại.
+    return false;
   }
 
   // Khách đã biết chắc là không có phiên: không gọi refresh (đỡ 1 request lỗi mỗi lần mở trang)
@@ -57,7 +60,7 @@ export const restoreSession = async (): Promise<boolean> => {
 
   const refreshed = await refreshAccessToken();
   if (refreshed?.access_token) {
-    setTokenPersistence(!caps.v2);
+    setTokenPersistence(false);
     setSessionHint("1");
     return true;
   }
@@ -67,6 +70,9 @@ export const restoreSession = async (): Promise<boolean> => {
     setSessionHint("1");
     return true;
   }
-  setSessionHint("0");
+  // Chỉ ghi "không có phiên" khi máy chủ đã TRẢ LỜI như vậy. Mất mạng / máy chủ đang khởi động lại (mã 0, 5xx)
+  // thì giữ nguyên dấu hiệu: lần mở sau thử lại, người đang đăng nhập không bị văng ra.
+  const status = getLastRefreshStatus();
+  if (status >= 200 && status < 500) setSessionHint("0");
   return false;
 };

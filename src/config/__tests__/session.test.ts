@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../axios-customize", async (orig) => ({
   ...(await orig<typeof import("../axios-customize")>()),
   refreshAccessToken: vi.fn(),
+  getLastRefreshStatus: vi.fn(),
 }));
 vi.mock("../backend", () => ({ ensureCaps: vi.fn() }));
 
-import { refreshAccessToken } from "../axios-customize";
+import { getLastRefreshStatus, refreshAccessToken } from "../axios-customize";
 import { ensureCaps } from "../backend";
 import { establishSession, restoreSession } from "../session";
 import {
@@ -23,6 +24,7 @@ import {
 } from "../token";
 
 const refresh = vi.mocked(refreshAccessToken);
+const refreshStatus = vi.mocked(getLastRefreshStatus);
 const caps = vi.mocked(ensureCaps);
 
 /** JWT giả (không ký) với hạn dùng tính bằng giây kể từ bây giờ */
@@ -35,6 +37,9 @@ beforeEach(() => {
   clearAccessToken();
   window.localStorage.removeItem("session_hint"); // như người mới vào lần đầu
   window.history.replaceState({}, "", "/");
+  refresh.mockReset();
+  refreshStatus.mockReset();
+  refreshStatus.mockReturnValue(400); // mặc định: máy chủ trả lời "không có phiên"
 });
 
 describe("token", () => {
@@ -169,6 +174,33 @@ describe("restoreSession (khi mở app)", () => {
     window.history.replaceState({}, "", `/?token=${jwt(-100)}`);
     expect(await restoreSession()).toBe(false);
     expect(getAccessToken()).toBeNull();
+  });
+
+  it("backend cũ, khách: không gọi refresh (bản cũ không làm mới được phiên) và không ghi dấu hết phiên", async () => {
+    caps.mockResolvedValue({ v2: false });
+    expect(await restoreSession()).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(getSessionHint()).toBeNull();
+  });
+
+  it("mất mạng lúc làm mới phiên: không ghi dấu hết phiên, lần mở sau thử lại và vào được", async () => {
+    setSessionHint("1"); // người đang đăng nhập
+    caps.mockResolvedValue({ v2: true });
+    refresh.mockResolvedValue(null);
+    refreshStatus.mockReturnValue(0); // không tới được máy chủ
+    expect(await restoreSession()).toBe(false);
+    expect(getSessionHint()).toBe("1");
+
+    refreshStatus.mockReturnValue(502); // máy chủ đang khởi động lại
+    expect(await restoreSession()).toBe(false);
+    expect(getSessionHint()).toBe("1");
+
+    refresh.mockImplementation(async () => {
+      setAccessToken("tu-cookie");
+      return { access_token: "tu-cookie" };
+    });
+    expect(await restoreSession()).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(3);
   });
 
   it("không có phiên nào: trả false", async () => {

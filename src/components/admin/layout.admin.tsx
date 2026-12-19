@@ -69,7 +69,7 @@ const LayoutAdmin = () => {
 
   const handleLogout = async () => {
     await callLogout(); // dù BE lỗi vẫn xóa phiên phía FE
-    dispatch(setLogoutAction({}));
+    dispatch(setLogoutAction({ manual: true }));
     message.success("Đã đăng xuất");
     navigate("/");
   };

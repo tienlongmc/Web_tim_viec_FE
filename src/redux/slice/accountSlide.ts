@@ -43,6 +43,8 @@ interface IState {
   errorRefreshToken: string;
   user: IAccountUser;
   activeMenu: string;
+  /** true = người dùng vừa tự bấm "Đăng xuất" (khác với hết phiên): trang đang mở không tự chuyển sang trang đăng nhập */
+  manualLogout: boolean;
 }
 
 const emptyUser = (): IAccountUser => ({
@@ -65,6 +67,7 @@ const initialState: IState = {
   errorRefreshToken: "",
   user: emptyUser(),
   activeMenu: "home",
+  manualLogout: false,
 };
 
 type RawUser = Partial<IAccountUser> & { permission?: IAccountUser["permissions"] };
@@ -94,12 +97,15 @@ export const accountSlide = createSlice({
     setUserLoginInfo: (state, action: PayloadAction<RawUser | undefined>) => {
       state.isAuthenticated = true;
       state.isLoading = false;
+      state.manualLogout = false;
       fillUser(state, action.payload);
     },
-    setLogoutAction: (state, _action: PayloadAction<unknown>) => {
+    /** manual: true khi người dùng tự bấm "Đăng xuất" (nơi gọi tự chuyển về trang chủ); bỏ trống khi hết phiên */
+    setLogoutAction: (state, action: PayloadAction<{ manual?: boolean } | undefined>) => {
       clearAccessToken();
       state.isAuthenticated = false;
       state.isLoading = false;
+      state.manualLogout = !!action.payload?.manual;
       state.user = emptyUser();
     },
     setRefreshTokenAction: (state, action: PayloadAction<{ status?: boolean; message?: string } | undefined>) => {
@@ -114,6 +120,7 @@ export const accountSlide = createSlice({
     builder.addCase(fetchAccount.fulfilled, (state, action) => {
       state.isAuthenticated = true;
       state.isLoading = false;
+      state.manualLogout = false;
       fillUser(state, action.payload?.user as RawUser);
     });
     builder.addCase(fetchAccount.rejected, (state) => {

@@ -28,6 +28,7 @@ export const accountState = (role: "guest" | "candidate" | "employer" | "admin" 
     isRefreshToken: false,
     errorRefreshToken: "",
     activeMenu: "home",
+    manualLogout: false,
     user: {
       _id: loggedIn ? "64b0000000000000000000aa" : "",
       email: loggedIn ? "ungvien@example.com" : "",

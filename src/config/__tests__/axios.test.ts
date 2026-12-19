@@ -1,7 +1,7 @@
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import instance, { getErrorMessage, http, REFRESH_URL } from "../axios-customize";
+import instance, { getErrorMessage, getLastRefreshStatus, http, REFRESH_URL, refreshAccessToken } from "../axios-customize";
 import { clearAccessToken, getAccessToken, setAccessToken } from "../token";
 
 /**
@@ -124,6 +124,23 @@ describe("interceptor", () => {
     const res = await http.get<{ statusCode: number; message: string }>("/api/v1/jobs", { skipAuth: true });
     expect(res.statusCode).toBe(0);
     expect(res.message).toMatch(/Không kết nối được máy chủ/);
+  });
+
+  it("ghi lại mã trả lời của lần làm mới phiên: phân biệt 'không có phiên' với 'không tới được máy chủ'", async () => {
+    useBackend(() => ({ status: 400, data: { statusCode: 400, message: "Refresh token không hợp lệ" } }));
+    expect(await refreshAccessToken()).toBeNull();
+    expect(getLastRefreshStatus()).toBe(400);
+
+    instance.defaults.adapter = async (config) => {
+      throw new AxiosError("Network Error", "ERR_NETWORK", config);
+    };
+    expect(await refreshAccessToken()).toBeNull();
+    expect(getLastRefreshStatus()).toBe(0);
+
+    useBackend(() => ({ status: 200, data: { statusCode: 200, data: { access_token: "MOI" } } }));
+    expect((await refreshAccessToken())?.access_token).toBe("MOI");
+    expect(getLastRefreshStatus()).toBe(200);
+    expect(getAccessToken()).toBe("MOI");
   });
 });
 

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/config/api", async (orig) => ({
@@ -10,7 +10,7 @@ vi.mock("@/config/session", () => ({ restoreSession: vi.fn(), establishSession: 
 import { callFetchAccount } from "@/config/api";
 import { getAppRole } from "@/config/roles";
 import { restoreSession } from "@/config/session";
-import { fetchAccount } from "@/redux/slice/accountSlide";
+import { fetchAccount, setLogoutAction } from "@/redux/slice/accountSlide";
 import { makeStore } from "@/redux/store";
 import ProtectedRoute from "../share/protected-route.ts";
 import { accountState, fail, ok, renderPage } from "@/test/utils";
@@ -59,6 +59,32 @@ describe("ProtectedRoute", () => {
   it("roles rỗng = mọi tài khoản đã đăng nhập (trang hồ sơ, việc đã lưu)", () => {
     renderAdmin("candidate", []);
     expect(screen.getByText("NỘI DUNG QUẢN TRỊ")).toBeInTheDocument();
+  });
+
+  it("hết phiên khi đang xem trang: chuyển tới đăng nhập kèm đường dẫn để quay lại", async () => {
+    const { store } = renderAdmin("admin");
+    expect(screen.getByText("NỘI DUNG QUẢN TRỊ")).toBeInTheDocument();
+    act(() => {
+      store.dispatch(setLogoutAction({}));
+    });
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(`/login?callback=${encodeURIComponent("/admin?tab=1")}`));
+  });
+
+  it('tự bấm "Đăng xuất" khi đang xem trang: ẩn nội dung, KHÔNG đẩy sang trang đăng nhập (nơi gọi tự về trang chủ)', async () => {
+    const { store, router } = renderAdmin("admin");
+    expect(screen.getByText("NỘI DUNG QUẢN TRỊ")).toBeInTheDocument();
+    act(() => {
+      store.dispatch(setLogoutAction({ manual: true }));
+    });
+    expect(screen.queryByText("NỘI DUNG QUẢN TRỊ")).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/admin");
+
+    // sau đó khách tự mở một trang cần đăng nhập (kể cả cùng trang, khác tham số) => vẫn được mời đăng nhập như thường
+    await act(async () => {
+      await router.navigate("/admin?tab=2");
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(router.state.location.search).toBe(`?callback=${encodeURIComponent("/admin?tab=2")}`);
   });
 });
 
