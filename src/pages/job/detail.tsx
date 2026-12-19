@@ -169,12 +169,13 @@ const ClientJobDetailPage = () => {
             <div className="job-detail__facts">
               <Fact label="Mức lương" value={<span className="salary">{formatSalary(job)}</span>} />
               <Fact label="Địa điểm" value={getLocationLabel(job.location)} />
-              <Fact label="Kinh nghiệm" value={job.experience ? `${job.experience} năm` : "Không yêu cầu"} />
+              {/* tin đăng từ backend cũ không có kinh nghiệm / hình thức / ngành nghề => không hiện ô trống */}
+              {typeof job.experience === "number" && <Fact label="Kinh nghiệm" value={job.experience ? `${job.experience} năm` : "Không yêu cầu"} />}
               <Fact label="Cấp bậc" value={labelOf(LEVELS, job.level)} />
-              <Fact label="Hình thức" value={labelOf(WORK_TYPES, job.workType) || "Toàn thời gian"} />
+              {job.workType && <Fact label="Hình thức" value={labelOf(WORK_TYPES, job.workType)} />}
               <Fact label="Số lượng tuyển" value={job.quantity ? `${job.quantity} người` : undefined} />
               <Fact label="Hạn nộp hồ sơ" value={formatDate(job.endDate)} />
-              <Fact label="Ngành nghề" value={labelOf(CATEGORIES, job.category)} />
+              {job.category && <Fact label="Ngành nghề" value={labelOf(CATEGORIES, job.category)} />}
               <Fact label="Cập nhật" value={timeAgo(job.updatedAt)} />
             </div>
             <div className="job-detail__actions">
