@@ -10,8 +10,11 @@ import {
   IPermission,
   IRole,
   ISubscribers,
+  IUserProfile,
+  IJobSuggest,
 } from "@/types/backend";
-import axios from "config/axios-customize";
+import { http } from "./axios-customize";
+import { ENV } from "./env";
 
 /**
  * 
@@ -25,7 +28,7 @@ export const callRegister = (
   gender: string,
   address: string
 ) => {
-  return axios.post<IBackendRes<IUser>>("/api/v1/auth/register", {
+  return http.post<IBackendRes<IUser>>("/api/v1/auth/register", {
     name,
     email,
     password,
@@ -36,38 +39,33 @@ export const callRegister = (
 };
 
 export const callLogin = (username: string, password: string) => {
-  return axios.post<IBackendRes<IAccount>>("/api/v1/auth/login", {
+  return http.post<IBackendRes<IAccount>>("/api/v1/auth/login", {
     username,
     password,
   });
 };
 
 export const callFetchAccount = () => {
-  return axios.get<IBackendRes<IGetAccount>>("/api/v1/auth/account");
+  return http.get<IBackendRes<IGetAccount>>("/api/v1/auth/account");
 };
 
 export const callRefreshToken = () => {
-  return axios.get<IBackendRes<IAccount>>("/api/v1/auth/refresh");
+  return http.get<IBackendRes<IAccount>>("/api/v1/auth/refresh");
 };
 
 export const callLogout = () => {
-  return axios.post<IBackendRes<string>>("/api/v1/auth/logout");
+  return http.post<IBackendRes<string>>("/api/v1/auth/logout");
 };
 
 /**
  * Upload single file
  */
-export const callUploadSingleFile = (file: any, folderType: string) => {
+export const callUploadSingleFile = (file: Blob, folderType: "resume" | "company" | "user" | "avatar" | string) => {
   const bodyFormData = new FormData();
   bodyFormData.append("fileUpload", file);
-  return axios<IBackendRes<{ fileName: string }>>({
-    method: "post",
-    url: "/api/v1/files/upload",
-    data: bodyFormData,
-    headers: {
-      // "Content-Type": "multipart/form-data",
-      folder_type: folderType,
-    },
+  return http.post<IBackendRes<{ fileName: string; path?: string }>>("/api/v1/files/upload", bodyFormData, {
+    headers: { folder_type: folderType },
+    timeout: 120000,
   });
 };
 
@@ -81,7 +79,7 @@ export const callCreateCompany = (
   description: string,
   logo: string
 ) => {
-  return axios.post<IBackendRes<ICompany>>("/api/v1/companies", {
+  return http.post<IBackendRes<ICompany>>("/api/v1/companies", {
     name,
     address,
     description,
@@ -96,7 +94,7 @@ export const callUpdateCompany = (
   description: string,
   logo: string
 ) => {
-  return axios.patch<IBackendRes<ICompany>>(`/api/v1/companies/${id}`, {
+  return http.patch<IBackendRes<ICompany>>(`/api/v1/companies/${id}`, {
     name,
     address,
     description,
@@ -105,17 +103,17 @@ export const callUpdateCompany = (
 };
 
 export const callDeleteCompany = (id: string) => {
-  return axios.delete<IBackendRes<ICompany>>(`/api/v1/companies/${id}`);
+  return http.delete<IBackendRes<ICompany>>(`/api/v1/companies/${id}`);
 };
 
 export const callFetchCompany = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<ICompany>>>(
+  return http.get<IBackendRes<IModelPaginate<ICompany>>>(
     `/api/v1/companies?${query}`
   );
 };
 
 export const callFetchCompanyById = (id: string) => {
-  return axios.get<IBackendRes<ICompany>>(`/api/v1/companies/${id}`);
+  return http.get<IBackendRes<ICompany>>(`/api/v1/companies/${id}`);
 };
 
 /**
@@ -123,30 +121,30 @@ export const callFetchCompanyById = (id: string) => {
 Module User
  */
 export const callCreateUser = (user: IUser) => {
-  return axios.post<IBackendRes<IUser>>("/api/v1/users", { ...user });
+  return http.post<IBackendRes<IUser>>("/api/v1/users", { ...user });
 };
 
 export const callUpdateUser = (user: IUser, id: string) => {
-  return axios.patch<IBackendRes<IUser>>(`/api/v1/users/${id}`, { ...user });
+  return http.patch<IBackendRes<IUser>>(`/api/v1/users/${id}`, { ...user });
 };
 
 export const callDeleteUser = (id: string) => {
-  return axios.delete<IBackendRes<IUser>>(`/api/v1/users/${id}`);
+  return http.delete<IBackendRes<IUser>>(`/api/v1/users/${id}`);
 };
 
 export const callFetchUser = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<IUser>>>(
+  return http.get<IBackendRes<IModelPaginate<IUser>>>(
     `/api/v1/users?${query}`
   );
 };
 export const callFetchUserById = (id: string) => {
-  return axios.get<IBackendRes<IUser>>(`/api/v1/users/${id}`);
+  return http.get<IBackendRes<IUser>>(`/api/v1/users/${id}`);
 };
 export const callUpdateUserConnected = (
   userId: string,
   connectedIds: string[]
 ) => {
-  return axios.patch<IBackendRes<IUser>>(`/api/v1/users/${userId}`, {
+  return http.patch<IBackendRes<IUser>>(`/api/v1/users/${userId}`, {
     connected: connectedIds,
   });
 };
@@ -155,7 +153,7 @@ export const callChangePassword = (
   oldPassword: string,
   newPassword: string
 ) => {
-  return axios.put<IBackendRes<IUser>>(`/api/v1/users/change-password`, {
+  return http.put<IBackendRes<IUser>>(`/api/v1/users/change-password`, {
     old_password: oldPassword,
     new_password: newPassword,
   });
@@ -166,23 +164,23 @@ export const callChangePassword = (
 Module Job
  */
 export const callCreateJob = (job: IJob) => {
-  return axios.post<IBackendRes<IJob>>("/api/v1/jobs", { ...job });
+  return http.post<IBackendRes<IJob>>("/api/v1/jobs", { ...job });
 };
 
 export const callUpdateJob = (job: IJob, id: string) => {
-  return axios.patch<IBackendRes<IJob>>(`/api/v1/jobs/${id}`, { ...job });
+  return http.patch<IBackendRes<IJob>>(`/api/v1/jobs/${id}`, { ...job });
 };
 
 export const callDeleteJob = (id: string) => {
-  return axios.delete<IBackendRes<IJob>>(`/api/v1/jobs/${id}`);
+  return http.delete<IBackendRes<IJob>>(`/api/v1/jobs/${id}`);
 };
 
 export const callFetchJob = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<IJob>>>(`/api/v1/jobs?${query}`);
+  return http.get<IBackendRes<IModelPaginate<IJob>>>(`/api/v1/jobs?${query}`);
 };
 
 export const callFetchJobById = (id: string) => {
-  return axios.get<IBackendRes<IJob>>(`/api/v1/jobs/${id}`);
+  return http.get<IBackendRes<IJob>>(`/api/v1/jobs/${id}`);
 };
 
 export const callSearchJobByLocationAndSkills = (
@@ -190,7 +188,7 @@ export const callSearchJobByLocationAndSkills = (
   locations: string[],
   search: string
 ) => {
-  return axios.post<IBackendRes<IJob[]>>("/api/v1/jobs/search", {
+  return http.post<IBackendRes<IJob[]>>("/api/v1/jobs/search", {
     skills,
     location: locations,
     search,
@@ -200,34 +198,34 @@ export const callSearchJobByLocationAndSkills = (
  * 
 Module Resume
  */
-export const callCreateResume = (url: string, companyId: any, jobId: any) => {
-  return axios.post<IBackendRes<IResume>>("/api/v1/resumes", {
+export const callCreateResume = (url: string, companyId?: string, jobId?: string) => {
+  return http.post<IBackendRes<IResume>>("/api/v1/resumes", {
     url,
     companyId,
     jobId,
   });
 };
 
-export const callUpdateResumeStatus = (id: any, status: string) => {
-  return axios.patch<IBackendRes<IResume>>(`/api/v1/resumes/${id}`, { status });
+export const callUpdateResumeStatus = (id: string, status: string) => {
+  return http.patch<IBackendRes<IResume>>(`/api/v1/resumes/${id}`, { status });
 };
 
 export const callDeleteResume = (id: string) => {
-  return axios.delete<IBackendRes<IResume>>(`/api/v1/resumes/${id}`);
+  return http.delete<IBackendRes<IResume>>(`/api/v1/resumes/${id}`);
 };
 
 export const callFetchResume = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<IResume>>>(
+  return http.get<IBackendRes<IModelPaginate<IResume>>>(
     `/api/v1/resumes?${query}`
   );
 };
 
 export const callFetchResumeById = (id: string) => {
-  return axios.get<IBackendRes<IResume>>(`/api/v1/resumes/${id}`);
+  return http.get<IBackendRes<IResume>>(`/api/v1/resumes/${id}`);
 };
 
 export const callFetchResumeByUser = () => {
-  return axios.post<IBackendRes<IResume[]>>(`/api/v1/resumes/by-user`);
+  return http.post<IBackendRes<IResume[]>>(`/api/v1/resumes/by-user`);
 };
 
 /**
@@ -235,29 +233,29 @@ export const callFetchResumeByUser = () => {
 Module Permission
  */
 export const callCreatePermission = (permission: IPermission) => {
-  return axios.post<IBackendRes<IPermission>>("/api/v1/permissions", {
+  return http.post<IBackendRes<IPermission>>("/api/v1/permissions", {
     ...permission,
   });
 };
 
 export const callUpdatePermission = (permission: IPermission, id: string) => {
-  return axios.patch<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`, {
+  return http.patch<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`, {
     ...permission,
   });
 };
 
 export const callDeletePermission = (id: string) => {
-  return axios.delete<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`);
+  return http.delete<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`);
 };
 
 export const callFetchPermission = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<IPermission>>>(
+  return http.get<IBackendRes<IModelPaginate<IPermission>>>(
     `/api/v1/permissions?${query}`
   );
 };
 
 export const callFetchPermissionById = (id: string) => {
-  return axios.get<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`);
+  return http.get<IBackendRes<IPermission>>(`/api/v1/permissions/${id}`);
 };
 
 /**
@@ -265,25 +263,25 @@ export const callFetchPermissionById = (id: string) => {
 Module Role
  */
 export const callCreateRole = (role: IRole) => {
-  return axios.post<IBackendRes<IRole>>("/api/v1/roles", { ...role });
+  return http.post<IBackendRes<IRole>>("/api/v1/roles", { ...role });
 };
 
 export const callUpdateRole = (role: IRole, id: string) => {
-  return axios.patch<IBackendRes<IRole>>(`/api/v1/roles/${id}`, { ...role });
+  return http.patch<IBackendRes<IRole>>(`/api/v1/roles/${id}`, { ...role });
 };
 
 export const callDeleteRole = (id: string) => {
-  return axios.delete<IBackendRes<IRole>>(`/api/v1/roles/${id}`);
+  return http.delete<IBackendRes<IRole>>(`/api/v1/roles/${id}`);
 };
 
 export const callFetchRole = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<IRole>>>(
+  return http.get<IBackendRes<IModelPaginate<IRole>>>(
     `/api/v1/roles?${query}`
   );
 };
 
 export const callFetchRoleById = (id: string) => {
-  return axios.get<IBackendRes<IRole>>(`/api/v1/roles/${id}`);
+  return http.get<IBackendRes<IRole>>(`/api/v1/roles/${id}`);
 };
 
 /**
@@ -291,80 +289,118 @@ export const callFetchRoleById = (id: string) => {
 Module Subscribers
  */
 export const callCreateSubscriber = (subs: ISubscribers) => {
-  return axios.post<IBackendRes<ISubscribers>>("/api/v1/subscribers", {
+  return http.post<IBackendRes<ISubscribers>>("/api/v1/subscribers", {
     ...subs,
   });
 };
 
 export const callGetSubscriberSkills = () => {
-  return axios.post<IBackendRes<ISubscribers>>("/api/v1/subscribers/skills");
+  return http.post<IBackendRes<ISubscribers>>("/api/v1/subscribers/skills");
 };
 
 export const callUpdateSubscriber = (subs: ISubscribers) => {
-  return axios.patch<IBackendRes<ISubscribers>>(`/api/v1/subscribers`, {
+  return http.patch<IBackendRes<ISubscribers>>(`/api/v1/subscribers`, {
     ...subs,
   });
 };
 
 export const callDeleteSubscriber = (id: string) => {
-  return axios.delete<IBackendRes<ISubscribers>>(`/api/v1/subscribers/${id}`);
+  return http.delete<IBackendRes<ISubscribers>>(`/api/v1/subscribers/${id}`);
 };
 
 export const callFetchSubscriber = (query: string) => {
-  return axios.get<IBackendRes<IModelPaginate<ISubscribers>>>(
+  return http.get<IBackendRes<IModelPaginate<ISubscribers>>>(
     `/api/v1/subscribers?${query}`
   );
 };
 
 export const callFetchSubscriberById = (id: string) => {
-  return axios.get<IBackendRes<ISubscribers>>(`/api/v1/subscribers/${id}`);
+  return http.get<IBackendRes<ISubscribers>>(`/api/v1/subscribers/${id}`);
 };
 
 export const callFetchManagementStats = () => {
-  return axios.get<
+  return http.get<
     IBackendRes<{
-      totalUsers: number;
-      totalCompanies: number;
-      totalJobs: number;
-      totalResumes: number;
+      totalUsers?: number;
+      totalCompanies?: number;
+      totalJobs?: number;
+      totalResumes?: number;
     }>
   >("/api/v1/management/");
 };
 
 /**
- * 
-google login
+ * Đăng nhập Google: chuyển trang sang BE; BE redirect về FRONTEND_URL/auth/callback (không kèm token),
+ * FE gọi /auth/refresh để lấy access token. `redirect` chỉ là đường dẫn nội bộ.
  */
-// export const callgoogle = () => {
-//     window.location.href = "http://localhost:8000/api/v1/auth/google/login";
-// };
-
-// export const checkcode = () => {
-//     window.location.href = "http://localhost:8000/api/v1/auth/check-code";
-// };
-// export const callgoogle1 = () => {
-//     window.location.href = "http://localhost:8000/api/v1/auth/google";
-// };
-const BASE_URL = import.meta.env.VITE_BACKEND_URL;
-
-export const callgoogle = () => {
-  window.location.href = `${BASE_URL}/api/v1/auth/google/login`;
+export const callGoogleLogin = (redirect = "/") => {
+  const target = redirect.startsWith("/") && !redirect.startsWith("//") ? redirect : "/";
+  window.location.href = `${ENV.BACKEND_URL}/api/v1/auth/google/login?redirect=${encodeURIComponent(target)}`;
 };
 
-export const checkcode = () => {
-  window.location.href = `${BASE_URL}/api/v1/auth/check-code`;
-};
+export const callCheckCode = (_id: string, code: string) =>
+  http.post<IBackendRes<unknown>>("/api/v1/auth/check-code", { _id, code });
 
-export const callgoogle1 = () => {
-  window.location.href = `${BASE_URL}/api/v1/auth/google`;
-};
+/** Gửi lại mã kích hoạt (luôn trả 200; _id chỉ có khi tài khoản tồn tại và chưa kích hoạt) */
+export const callResendActivation = (email: string) =>
+  http.post<IBackendRes<{ _id?: string }>>("/api/v1/auth/retry-active", { email });
+
+export const callForgotPassword = (email: string) =>
+  http.post<IBackendRes<unknown>>("/api/v1/auth/forgot-password", { email });
+
+export const callResetPassword = (email: string, code: string, password: string) =>
+  http.post<IBackendRes<unknown>>("/api/v1/auth/reset-password", { email, code, password });
 
 // chat
 export const callChatToken = async () => {
-  const res = await axios.get<{
+  const res = await http.get<{
     statusCode: number;
     message: string;
     data: string;
   }>("/api/v1/users/chat/token");
   return res.data;
 };
+
+/**
+ * Tìm việc / chi tiết (hợp đồng BE go-live/optimize).
+ * skipAuth: luôn lấy "góc nhìn khách" (chỉ tin đang mở, chưa hết hạn) kể cả khi admin/HR đang đăng nhập.
+ */
+const PUBLIC = { skipAuth: true } as const;
+
+export const callSearchJobs = (query: string) =>
+  http.get<IBackendRes<IModelPaginate<IJob>>>(`/api/v1/jobs?${query}`, PUBLIC);
+
+export const callSuggestJobs = (q: string) =>
+  http.get<IBackendRes<IJobSuggest[]>>(`/api/v1/jobs/suggest?q=${encodeURIComponent(q)}`, PUBLIC);
+
+export const callFetchSimilarJobs = (id: string) =>
+  http.get<IBackendRes<IJob[]>>(`/api/v1/jobs/${id}/similar`, PUBLIC);
+
+/** Việc đã lưu */
+export const callFetchSavedJobs = (current = 1, pageSize = 10) =>
+  http.get<IBackendRes<IModelPaginate<IJob>>>(`/api/v1/users/saved-jobs?current=${current}&pageSize=${pageSize}`);
+
+export const callFetchSavedJobIds = () => http.get<IBackendRes<string[]>>("/api/v1/users/saved-jobs/ids");
+
+export const callSaveJob = (jobId: string) =>
+  http.post<IBackendRes<{ jobId: string; saved: boolean }>>(`/api/v1/users/saved-jobs/${jobId}`);
+
+export const callUnsaveJob = (jobId: string) =>
+  http.delete<IBackendRes<{ jobId: string; saved: boolean }>>(`/api/v1/users/saved-jobs/${jobId}`);
+
+/** Việc đã ứng tuyển (phân trang). jobId: kiểm tra đã ứng tuyển 1 việc cụ thể chưa */
+export const callFetchMyResumes = (current = 1, pageSize = 10, jobId?: string) =>
+  http.get<IBackendRes<IModelPaginate<IResume>>>(
+    `/api/v1/resumes/by-user?current=${current}&pageSize=${pageSize}${jobId ? `&jobId=${jobId}` : ""}`
+  );
+
+/** Hồ sơ ứng viên */
+export const callFetchProfile = () => http.get<IBackendRes<IUserProfile>>("/api/v1/users/profile");
+
+/** Trường gửi null = xóa giá trị (BE: UpdateProfileDto, chỉ nhận các trường hồ sơ) */
+export const callUpdateProfile = (profile: Partial<Record<keyof IUserProfile, unknown>>) =>
+  http.patch<IBackendRes<IUserProfile>>("/api/v1/users/profile", profile);
+
+/** Danh sách người đã kết nối chat (đã populate tên, avatar) */
+export const callFetchChatList = () =>
+  http.get<IBackendRes<{ _id: string; name: string; avatar?: string; email?: string }[]>>("/api/v1/users/listChat/connect");

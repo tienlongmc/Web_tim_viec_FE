@@ -1,215 +1,86 @@
-import { Button, Divider, Form, Input, message, notification } from "antd";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { callgoogle, callgoogle1, callLogin } from "config/api";
-import { useState, useEffect } from "react";
-import { useDispatch } from "react-redux";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Button, Divider, Form, Input } from "antd";
+import { GoogleOutlined } from "@ant-design/icons";
+import { callGoogleLogin, callLogin } from "@/config/api";
+import { getErrorMessage } from "@/config/axios-customize";
+import { setAccessToken } from "@/config/token";
+import { safeRedirect } from "@/config/safe-redirect";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setUserLoginInfo } from "@/redux/slice/accountSlide";
-import styles from "styles/auth.module.scss";
-import { useAppSelector } from "@/redux/hooks";
+import { BRAND } from "@/config/brand";
+import Seo from "@/components/share/seo";
+import AuthCard from "@/components/auth/auth-card";
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const [isSubmit, setIsSubmit] = useState(false);
-  const dispatch = useDispatch();
-  const isAuthenticated = useAppSelector(
-    (state) => state.account.isAuthenticated
+  const dispatch = useAppDispatch();
+  const [sp] = useSearchParams();
+  const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(
+    sp.get("error") === "google" ? "Đăng nhập Google chưa thành công, vui lòng thử lại." : null
   );
+  // Chỉ cho quay về đường dẫn nội bộ (chặn open redirect)
+  const callback = safeRedirect(sp.get("callback"));
 
-  let location = useLocation();
-  let params = new URLSearchParams(location.search);
-  const callback = params?.get("callback");
-
+  // Đã đăng nhập (kể cả khi phiên khôi phục xong sau khi vào trang) => chuyển đi
   useEffect(() => {
-    //đã login => redirect to '/'
-    if (isAuthenticated) {
-      // navigate('/');
-      window.location.href = "/";
-    }
-  }, []);
+    if (isAuthenticated) navigate(callback, { replace: true });
+  }, [isAuthenticated, callback, navigate]);
 
-  const onFinish = async (values: any) => {
-    const { username, password } = values;
-    setIsSubmit(true);
-    const res = await callLogin(username, password);
-    setIsSubmit(false);
-    if (res?.data) {
-      localStorage.setItem("access_token", res.data.access_token);
+  const onFinish = async ({ username, password }: { username: string; password: string }) => {
+    setSubmitting(true);
+    setError(null);
+    const res = await callLogin(username.trim(), password);
+    setSubmitting(false);
+    if (res?.data?.access_token) {
+      setAccessToken(res.data.access_token);
       dispatch(setUserLoginInfo(res.data.user));
-      message.success("Đăng nhập tài khoản thành công!");
-      window.location.href = callback ? callback : "/";
+      navigate(callback, { replace: true });
     } else {
-      notification.error({
-        message: "Có lỗi xảy ra",
-        description:
-          res.message && Array.isArray(res.message)
-            ? res.message[0]
-            : res.message,
-        duration: 5,
-      });
+      setError(getErrorMessage(res, "Email hoặc mật khẩu không đúng."));
     }
   };
-  // const handleGoogleLogin = async () => {
-  //     try {
-  //         const res = await callgoogle1(); // Nếu cần gọi API trước khi điều hướng
-  //         if (res?.success) {
-  //             window.location.href = 'http://localhost:3000/auth/google';
-  //         } else {
-  //             notification.error({
-  //                 message: "Lỗi khi đăng nhập Google",
-  //                 description: res.message || "Không thể đăng nhập với Google.",
-  //                 duration: 5
-  //             });
-  //         }
-  //     } catch (error) {
-  //         notification.error({
-  //             message: "Lỗi kết nối",
-  //             description: "Vui lòng thử lại sau.",
-  //             duration: 5
-  //         });
-  //     }
-  // };
 
   return (
-    <div
-      className={styles["login-page"]}
-      style={{ fontFamily: "-apple-system !important" }}
+    <AuthCard
+      title="Đăng nhập"
+      subtitle={`Chào mừng bạn quay lại ${BRAND.name}`}
+      error={error}
+      footer={
+        <>
+          Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link>
+        </>
+      }
     >
-      <main className={styles.main}>
-        <div className={styles.container}>
-          <section className={styles.wrapper}>
-            <div className={styles.heading}>
-              <h2
-                className={`${styles.text} ${styles["text-large"]}`}
-                style={{
-                  fontFamily: "-apple-system !important",
-                  textAlign: "center",
-                  fontWeight: "600",
-                }}
-              >
-                Đăng Nhập
-              </h2>
-              <Divider />
-            </div>
-            <Form
-              name="basic"
-              // style={{ maxWidth: 600, margin: '0 auto' }}
-              onFinish={onFinish}
-              autoComplete="off"
-            >
-              <Form.Item
-                labelCol={{ span: 24 }} //whole column
-                label="Email"
-                name="username"
-                rules={[
-                  { required: true, message: "Email không được để trống!" },
-                ]}
-              >
-                <Input size="large" />
-              </Form.Item>
-
-              <Form.Item
-                labelCol={{ span: 24 }} //whole column
-                label="Mật khẩu"
-                name="password"
-                rules={[
-                  { required: true, message: "Mật khẩu không được để trống!" },
-                ]}
-              >
-                <Input.Password size="large" />
-              </Form.Item>
-
-              <Form.Item
-                // wrapperCol={{ offset: 6, span: 16 }}
-                style={{ marginBottom: 0 }}
-              >
-                <div style={{ display: "flex", gap: "10px", margin: "auto" }}>
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    loading={isSubmit}
-                    style={{
-                      width: "100%",
-                      height: "45px",
-                      marginTop: "10px",
-                    }}
-                  >
-                    Đăng nhập
-                  </Button>
-                  {/* <span> hoặc </span> */}
-                  {/* <Button
-                    style={{
-                      backgroundColor: "white", // Màu đỏ đặc trưng của Google
-                      color: "black",
-                      border: "1px solid #d5dbdb",
-                      display: "flex",
-                      alignItems: "center",
-                      padding: "15px 15px",
-                    }}
-                    onMouseOver={(e) =>
-                      (e.currentTarget.style.backgroundColor = "#d5dbdb")
-                    }
-                    onMouseOut={(e) =>
-                      (e.currentTarget.style.backgroundColor = "white")
-                    }
-                    type="default"
-                    onClick={() => callgoogle1()}
-                  >
-                    <img
-                      src="https://logos-world.net/wp-content/uploads/2020/09/Google-Symbol.png"
-                      alt="Google Logo"
-                      style={{ width: 30, height: 18, marginRight: 8 }}
-                    />
-                    Đăng nhập với Google
-                  </Button> */}
-                </div>
-              </Form.Item>
-              <Divider style={{ color: "gray" }}>Hoặc</Divider>
-              <Button
-                style={{
-                  backgroundColor: "white", // Màu đỏ đặc trưng của Google
-                  color: "black",
-                  border: "1px solid #d5dbdb",
-                  display: "flex",
-                  alignItems: "center",
-                  padding: "15px 15px",
-                  width: "100%",
-                  height: "45px",
-                  justifyContent: "center",
-                  marginBottom: "20px",
-                }}
-                onMouseOver={(e) =>
-                  (e.currentTarget.style.backgroundColor = "#d5dbdb")
-                }
-                onMouseOut={(e) =>
-                  (e.currentTarget.style.backgroundColor = "white")
-                }
-                type="default"
-                onClick={() => callgoogle1()}
-              >
-                <img
-                  src="https://logos-world.net/wp-content/uploads/2020/09/Google-Symbol.png"
-                  alt="Google Logo"
-                  style={{ width: 30, height: 18, marginRight: 8 }}
-                />
-                Đăng nhập với Google
-              </Button>
-              <p className="text text-normal" style={{ textAlign: "center" }}>
-                Chưa có tài khoản ?
-                <span>
-                  <Link to="/register"> Đăng Ký </Link>
-                </span>
-                {/* <span> hoặc </span> */}
-                {/* <span>
-                  <Link to="#" onClick={() => callgoogle()}>
-                    Đăng Ký Nhanh Với tài khoản Google
-                  </Link>
-                </span> */}
-              </p>
-            </Form>
-          </section>
+      <Seo title="Đăng nhập" path="/login" />
+      <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
+        <Form.Item
+          label="Email"
+          name="username"
+          rules={[
+            { required: true, message: "Vui lòng nhập email" },
+            { type: "email", message: "Email không hợp lệ" },
+          ]}
+        >
+          <Input size="large" autoComplete="email" inputMode="email" autoFocus />
+        </Form.Item>
+        <Form.Item label="Mật khẩu" name="password" rules={[{ required: true, message: "Vui lòng nhập mật khẩu" }]}>
+          <Input.Password size="large" autoComplete="current-password" />
+        </Form.Item>
+        <div className="auth-card__aside-link">
+          <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
         </div>
-      </main>
-    </div>
+        <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
+          Đăng nhập
+        </Button>
+      </Form>
+      <Divider plain>hoặc</Divider>
+      <Button size="large" block icon={<GoogleOutlined />} onClick={() => callGoogleLogin(callback)}>
+        Đăng nhập với Google
+      </Button>
+    </AuthCard>
   );
 };
 
