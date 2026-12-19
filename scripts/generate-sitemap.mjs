@@ -23,7 +23,8 @@ const env = { ...loadEnv("production", process.cwd(), ""), ...process.env };
 const trim = (v) => (v ?? "").trim().replace(/\/+$/, "");
 const site = trim(env.VITE_FRONTEND_URL);
 const rawBackend = (env.VITE_BACKEND_URL ?? "").trim();
-const api = rawBackend === "same-origin" || rawBackend === "/" ? site : trim(rawBackend);
+// Node phân giải "localhost" ra IPv6 trước, backend dev thường chỉ nghe IPv4 => dùng 127.0.0.1 khi gọi từ script
+const api = (rawBackend === "same-origin" || rawBackend === "/" ? site : trim(rawBackend)).replace("//localhost", "//127.0.0.1");
 
 const log = (m) => console.log(`[sitemap] ${m}`);
 
