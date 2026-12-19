@@ -1,109 +1,102 @@
-// src/pages/CallPage.tsx
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import {
-  StreamVideoClient,
-  StreamCall,
-  StreamTheme,
-  StreamVideo,
-  CallControls,
-  CallParticipantsList,
-  SpeakerLayout,
-} from "@stream-io/video-react-sdk";
-import "@stream-io/video-react-sdk/dist/css/styles.css";
-import { callChatToken } from "@/config/api"; // hàm backend cấp token
-import { useAppSelector } from "@/redux/hooks";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { CallControls, SpeakerLayout, StreamCall, StreamTheme, StreamVideo, StreamVideoClient } from "@stream-io/video-react-sdk";
+import type { Call } from "@stream-io/video-react-sdk";
+import "@stream-io/video-react-sdk/dist/css/styles.css";
+import { Button, Result } from "antd";
+import { callChatToken } from "@/config/api";
+import { backendFileUrl, ENV } from "@/config/env";
+import { useAppSelector } from "@/redux/hooks";
 import ChatLoader from "@/components/ChatLoader";
+import Seo from "@/components/share/seo";
 
-const STREAM_API_KEY = import.meta.env.VITE_STREAM_KEY;
+type Status = "connecting" | "ready" | "error";
 
 const CallPage = () => {
-  const { channelId } = useParams<{ channelId: string }>();
-  const authUser = useAppSelector((state) => state.account.user);
+  const { channelId = "" } = useParams<{ channelId: string }>();
+  const navigate = useNavigate();
+  const authUser = useAppSelector((s) => s.account.user);
   const [client, setClient] = useState<StreamVideoClient | null>(null);
-  const [call, setCall] = useState<any>(null);
+  const [call, setCall] = useState<Call | null>(null);
+  const [status, setStatus] = useState<Status>("connecting");
 
-  const {
-    data: tokenData,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ["streamToken"],
-    queryFn: callChatToken, // backend trả { token: string }
-    enabled: !!authUser?._id,
+  const { data: token, isError: tokenError } = useQuery({
+    queryKey: ["me", "stream-token"],
+    queryFn: callChatToken,
+    enabled: !!ENV.STREAM_KEY && !!authUser._id,
+    staleTime: 10 * 60_000,
   });
+
   useEffect(() => {
-    let videoClient: StreamVideoClient | null = null;
-    let activeCall: any = null;
+    if (!ENV.STREAM_KEY || !authUser._id || !token || !channelId) return;
+    let active = true;
+    const videoClient = new StreamVideoClient({
+      apiKey: ENV.STREAM_KEY,
+      user: { id: authUser._id, name: authUser.name, image: backendFileUrl("avatar", authUser.avatar) || undefined },
+      token,
+    });
+    const activeCall = videoClient.call("default", channelId);
+    setStatus("connecting");
 
-    const initCall = async () => {
-      try {
-        if (!authUser?._id || !tokenData || !channelId) return;
-        if (!STREAM_API_KEY) {
-          toast.error("Thiếu STREAM_API_KEY trong biến môi trường!");
-          return;
-        }
-
-        const token = tokenData; // nếu backend trả trực tiếp token string
-
-        console.log("🎯 Stream Token:", token);
-
-        // 1️⃣ Tạo client Stream Video
-        videoClient = new StreamVideoClient({
-          apiKey: STREAM_API_KEY,
-          user: {
-            id: authUser._id,
-            name: authUser.name,
-            image: authUser.avatar || undefined,
-          },
-          token,
-        });
-
-        // 2️⃣ Lấy call theo channelId
-        activeCall = videoClient.call("default", channelId);
-        await activeCall.join({ create: true });
-
-        console.log("✅ Joined call:", activeCall);
-
+    activeCall
+      .join({ create: true })
+      .then(() => {
+        if (!active) return;
         setClient(videoClient);
         setCall(activeCall);
-      } catch (error) {
-        console.error("❌ Lỗi khi khởi tạo cuộc gọi:", error);
-        toast.error("Không thể khởi tạo cuộc gọi.");
-      }
-    };
-
-    initCall();
+        setStatus("ready");
+      })
+      .catch((err: unknown) => {
+        console.error("[call]", err);
+        if (active) setStatus("error");
+      });
 
     return () => {
-      activeCall?.leave();
-      videoClient?.disconnectUser();
+      active = false;
+      activeCall.leave().catch(() => undefined);
+      videoClient.disconnectUser().catch(() => undefined);
     };
-  }, [authUser?._id, channelId, tokenData]);
+  }, [authUser._id, authUser.name, authUser.avatar, channelId, token]);
 
-  if (isLoading || !client || !call) return <ChatLoader></ChatLoader>;
+  const back = (
+    <Link to="/listchat">
+      <Button type="primary">Về danh sách tin nhắn</Button>
+    </Link>
+  );
 
-  if (isError)
+  if (!ENV.STREAM_KEY)
+    return <Result status="info" title="Tính năng gọi video chưa được bật" subTitle="Quản trị viên chưa cấu hình dịch vụ gọi video." extra={back} />;
+  if (tokenError || status === "error")
     return (
-      <div className="p-10 text-center text-red-500">
-        ❌ Không thể lấy token Stream.
-      </div>
+      <Result
+        status="warning"
+        title="Không vào được cuộc gọi"
+        subTitle="Kiểm tra mạng, quyền micro / camera của trình duyệt rồi thử lại."
+        extra={[
+          <Button key="r" onClick={() => window.location.reload()}>
+            Thử lại
+          </Button>,
+          <span key="b">{back}</span>,
+        ]}
+      />
     );
+  if (status !== "ready" || !client || !call) return <ChatLoader text="Đang vào cuộc gọi..." />;
 
   return (
-    <StreamVideo client={client}>
-      <StreamTheme>
-        <StreamCall call={call}>
-          <div className="h-screen w-full flex flex-col">
-            <SpeakerLayout />
-            <CallControls />
-            {/* <CallParticipantsList /> */}
-          </div>
-        </StreamCall>
-      </StreamTheme>
-    </StreamVideo>
+    <div className="call-page">
+      <Seo title="Gọi video" noindex />
+      <StreamVideo client={client}>
+        <StreamTheme>
+          <StreamCall call={call}>
+            <div className="call-page__stage">
+              <SpeakerLayout />
+              <CallControls onLeave={() => navigate("/listchat")} />
+            </div>
+          </StreamCall>
+        </StreamTheme>
+      </StreamVideo>
+    </div>
   );
 };
 

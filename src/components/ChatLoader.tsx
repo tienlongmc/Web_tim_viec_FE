@@ -1,30 +1,15 @@
-import HashLoader from "react-spinners/HashLoader";
-const ChatLoader = () => {
-  return (
-    <div
-      className="h-screen flex flex-col items-center justify-center p-4"
-      style={{
-        height: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center", // giữa ngang
-        justifyContent: "center", // giữa dọc
-        padding: "1rem",
-        transform: "translateY(-20px)",
-      }}
-    >
-      <HashLoader
-        className="animate-spin size-10 text-primary"
-        color="#0059cc"
-      />
-      <p
-        className="mt-4 text-center text-lg font-mono"
-        style={{ marginTop: "20px" }}
-      >
-        Connecting to chat...
-      </p>
-    </div>
-  );
-};
+import { Spin } from "antd";
+
+/** Khung chờ khi đang kết nối chat / gọi video */
+const ChatLoader = ({ text = "Đang kết nối..." }: { text?: string }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    style={{ minHeight: "60vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 16 }}
+  >
+    <Spin size="large" />
+    <p style={{ color: "#6b7280" }}>{text}</p>
+  </div>
+);
 
 export default ChatLoader;
