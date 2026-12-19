@@ -1,20 +1,37 @@
-import axiosClient, { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
+import axiosClient from "axios";
+import type { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
 import { ENV } from "./env";
-import { clearAccessToken, getAccessToken, setAccessToken } from "./token";
+import { getAccessToken, setAccessToken } from "./token";
 
 /**
  * Axios dùng chung cho toàn app (gọi qua `http` bên dưới).
  * - Gửi cookie (refresh_token httpOnly) bằng withCredentials.
- * - Gắn access token (trong RAM) vào header Authorization.
+ * - Gắn access token vào header Authorization.
  * - 401: gọi /auth/refresh ĐÚNG 1 lần (các request đồng thời dùng chung 1 promise),
  *   thành công thì gửi lại request; thất bại thì phát sự kiện "auth:expired" (không lặp).
  * - Trả về body JSON của backend ({statusCode, message, data}) cho cả trường hợp lỗi HTTP
- *   (giữ tương thích code cũ: `if (res.data) ... else res.message`). Lỗi mạng => message tiếng Việt.
+ *   (`if (res.data) ... else res.message`). Lỗi mạng => message tiếng Việt, statusCode 0.
+ *
+ * Không dùng header tự đặt để điều khiển (chỉ dùng cờ trong config) => không phụ thuộc
+ * danh sách header mà CORS của backend cho phép.
  */
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * API công khai (danh sách việc, công ty...): không gửi Authorization để luôn nhận
+     * "góc nhìn khách" (backend mới trả cả tin hết hạn nếu người gọi là admin / nhà tuyển dụng).
+     */
+    skipAuth?: boolean;
+    /** Không tự làm mới phiên khi 401 (chính lời gọi refresh, hoặc request đã thử lại 1 lần) */
+    noRefresh?: boolean;
+    /** 401 thì không phát "auth:expired" (dùng khi khôi phục phiên lúc mở app) */
+    silentAuth?: boolean;
+  }
+}
+
 export const REFRESH_URL = "/api/v1/auth/refresh";
-const NO_RETRY = "x-no-retry";
-const SKIP_REFRESH_URLS = [REFRESH_URL, "/api/v1/auth/login", "/api/v1/auth/logout"];
+const NO_REFRESH_URLS = [REFRESH_URL, "/api/v1/auth/login", "/api/v1/auth/logout"];
 
 const instance = axiosClient.create({
   baseURL: ENV.BACKEND_URL,
@@ -22,26 +39,23 @@ const instance = axiosClient.create({
   timeout: 30000,
 });
 
-type RefreshResult = { access_token?: string; user?: unknown } | null;
+export type RefreshResult = { access_token?: string; user?: unknown } | null;
 let refreshPromise: Promise<RefreshResult> | null = null;
 
-/** Gọi refresh; nhiều lời gọi cùng lúc dùng chung 1 promise */
+/**
+ * Làm mới phiên bằng cookie. Nhiều lời gọi cùng lúc dùng chung 1 promise.
+ * Thành công: token mới được đặt vào bộ nhớ. Thất bại: trả null (KHÔNG tự xóa token đang có).
+ */
 export const refreshAccessToken = (): Promise<RefreshResult> => {
   if (!refreshPromise) {
-    refreshPromise = (instance.get(REFRESH_URL, { headers: { [NO_RETRY]: "true" } }) as unknown as Promise<{ data?: RefreshResult }>)
+    refreshPromise = (instance.get(REFRESH_URL, { noRefresh: true, skipAuth: true }) as unknown as Promise<{ data?: RefreshResult }>)
       .then((body) => {
         const token = body?.data?.access_token;
-        if (token) {
-          setAccessToken(token);
-          return body.data as RefreshResult;
-        }
-        clearAccessToken();
-        return null;
+        if (!token) return null;
+        setAccessToken(token);
+        return body.data as RefreshResult;
       })
-      .catch(() => {
-        clearAccessToken();
-        return null;
-      })
+      .catch(() => null)
       .finally(() => {
         refreshPromise = null;
       });
@@ -55,16 +69,6 @@ const emitExpired = (message?: string) => {
   }
 };
 
-declare module "axios" {
-  interface AxiosRequestConfig {
-    /**
-     * API công khai (danh sách việc, công ty...): không gửi Authorization để luôn nhận
-     * "góc nhìn khách" (BE trả cả tin hết hạn nếu người gọi là admin/HR).
-     */
-    skipAuth?: boolean;
-  }
-}
-
 instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getAccessToken();
   if (token && !config.skipAuth && !config.headers.Authorization) {
@@ -76,27 +80,29 @@ instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 instance.interceptors.response.use(
   (res) => res.data,
   async (error: AxiosError<Record<string, unknown>>) => {
-    const config = error.config as (AxiosRequestConfig & { headers: Record<string, string> }) | undefined;
+    const config = error.config as InternalAxiosRequestConfig | undefined;
     const status = error.response?.status;
     const url = config?.url ?? "";
 
-    if (config && status === 401 && !config.headers?.[NO_RETRY] && !SKIP_REFRESH_URLS.some((u) => url.startsWith(u))) {
+    if (config && status === 401 && !config.noRefresh && !config.skipAuth && !NO_REFRESH_URLS.some((u) => url.startsWith(u))) {
       const hadToken = !!getAccessToken();
       const result = await refreshAccessToken();
       if (result?.access_token) {
-        config.headers[NO_RETRY] = "true";
+        config.noRefresh = true; // chỉ thử lại 1 lần
         config.headers.Authorization = `Bearer ${result.access_token}`;
         return instance.request(config);
       }
-      if (hadToken) emitExpired("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
+      if (hadToken && !config.silentAuth) emitExpired("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
     }
 
-    if (error.response?.data) return error.response.data;
+    if (error.response?.data && typeof error.response.data === "object") return error.response.data;
+    if (status) return { statusCode: status, message: `Máy chủ trả lỗi ${status}`, error: "HTTP_ERROR" };
     return {
-      statusCode: status ?? 0,
-      message: error.code === "ECONNABORTED"
-        ? "Máy chủ phản hồi quá lâu, vui lòng thử lại."
-        : "Không kết nối được máy chủ, vui lòng kiểm tra mạng và thử lại.",
+      statusCode: 0,
+      message:
+        error.code === "ECONNABORTED"
+          ? "Máy chủ phản hồi quá lâu, vui lòng thử lại."
+          : "Không kết nối được máy chủ, vui lòng kiểm tra mạng và thử lại.",
       error: error.code ?? "NETWORK_ERROR",
     };
   }
@@ -115,7 +121,7 @@ export const http = {
   patch: <T>(url: string, data?: unknown, config?: Cfg) => instance.patch(url, data, config) as unknown as Promise<T>,
 };
 
-/** Lỗi API đã chuẩn hóa (dùng với react-query) */
+/** Lỗi API đã chuẩn hóa (dùng với TanStack Query) */
 export class ApiError extends Error {
   statusCode: number;
   constructor(message: string, statusCode: number) {
@@ -125,11 +131,29 @@ export class ApiError extends Error {
   }
 }
 
-/** Lấy thông báo lỗi dễ đọc từ body lỗi của backend */
+/** Mã trạng thái 2xx */
+export const isOk = (res: { statusCode?: number | string } | null | undefined) => {
+  const code = Number(res?.statusCode);
+  return code >= 200 && code < 300;
+};
+
+// Thông báo chung chung bằng tiếng Anh của framework: thay bằng câu tiếng Việt phù hợp ngữ cảnh
+const GENERIC_MESSAGE =
+  /^(unauthorized|forbidden( resource)?|bad request|not found|internal server error|too many requests|throttlerexception.*|cannot (get|post|put|patch|delete) .*)$/i;
+
+/**
+ * Lấy thông báo lỗi dễ đọc từ body lỗi của backend.
+ * message có thể là mảng (lỗi validate) hoặc câu mặc định của framework => dùng `fallback`.
+ */
 export const getErrorMessage = (res: unknown, fallback = "Có lỗi xảy ra, vui lòng thử lại.") => {
-  const m = (res as { message?: unknown } | null | undefined)?.message;
-  if (Array.isArray(m)) return m[0] ?? fallback;
-  return typeof m === "string" && m ? m : fallback;
+  const body = res as { message?: unknown; statusCode?: number | string } | null | undefined;
+  const raw = Array.isArray(body?.message) ? body?.message[0] : body?.message;
+  if (typeof raw === "string" && raw.trim() && !GENERIC_MESSAGE.test(raw.trim())) return raw;
+  const code = Number(body?.statusCode);
+  if (code === 429) return "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.";
+  if (code === 403) return "Bạn không có quyền thực hiện thao tác này.";
+  if (code === 413) return "Tệp tải lên quá lớn.";
+  return fallback;
 };
 
 export default instance;

@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { App, Button, Tooltip } from "antd";
 import { HeartFilled, HeartOutlined } from "@ant-design/icons";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { toggleSavedJob } from "@/redux/slice/savedJobSlice";
 import { queryClient } from "@/config/query-client";
-import { currentPath } from "@/config/safe-redirect";
 import { Fx } from "@/motion";
 
 interface IProps {
@@ -19,8 +18,10 @@ interface IProps {
 const SaveJobButton = ({ jobId, withText = false, block = false }: IProps) => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { message } = App.useApp();
   const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const userId = useAppSelector((s) => s.account.user._id);
   const saved = useAppSelector((s) => !!jobId && s.savedJobs.ids.includes(jobId));
   const [busy, setBusy] = useState(false);
   /** tăng mỗi lần vừa lưu xong => chạy hiệu ứng nảy (chỉ gắn GSAP sau lần bấm đầu, không tốn gì cho các thẻ khác) */
@@ -33,11 +34,11 @@ const SaveJobButton = ({ jobId, withText = false, block = false }: IProps) => {
     if (!jobId || busy) return;
     if (!isAuthenticated) {
       message.info("Vui lòng đăng nhập để lưu việc làm");
-      navigate(`/login?callback=${encodeURIComponent(currentPath())}`);
+      navigate(`/login?callback=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
     setBusy(true);
-    const res = await dispatch(toggleSavedJob({ jobId, saved }));
+    const res = await dispatch(toggleSavedJob({ userId, jobId, saved }));
     setBusy(false);
     if (toggleSavedJob.fulfilled.match(res)) {
       message.success(res.payload.saved ? "Đã lưu việc làm" : "Đã bỏ lưu việc làm");

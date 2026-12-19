@@ -3,15 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Badge, Button, Drawer, Empty, Pagination, Select } from "antd";
 import { FilterOutlined } from "@ant-design/icons";
-import {
-  buildJobQuery,
-  countActiveFilters,
-  DEFAULT_PAGE_SIZE,
-  DEFAULT_SORT,
-  filterToSearch,
-  parseFilter,
-} from "@/config/job-query";
+import { countActiveFilters, DEFAULT_PAGE_SIZE, DEFAULT_SORT, filterToSearch, parseFilter } from "@/config/job-query";
 import type { IJobFilter } from "@/config/job-query";
+import { useIsV2 } from "@/config/backend";
 import { errorMessage, jobListQuery } from "@/config/queries";
 import { getLocationLabel, SORTS } from "@/config/job-options";
 import { useIsMobile } from "@/hooks/use-media-query";
@@ -36,7 +30,8 @@ const JobSearchPage = () => {
   const [drawer, setDrawer] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
 
-  const { data, isPending, isError, error, isPlaceholderData, refetch } = useQuery(jobListQuery(buildJobQuery(filter)));
+  const isV2 = useIsV2();
+  const { data, isPending, isError, error, isPlaceholderData, refetch } = useQuery(jobListQuery(filter));
   const jobs = data?.result ?? [];
   const total = data?.meta?.total ?? 0;
 
@@ -51,14 +46,14 @@ const JobSearchPage = () => {
     topRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   };
 
-  const activeCount = countActiveFilters(filter);
+  const activeCount = countActiveFilters(filter, isV2);
   const heading = filter.q
     ? `Việc làm "${filter.q}"`
     : filter.loc?.length === 1
       ? `Việc làm tại ${getLocationLabel(filter.loc[0])}`
       : "Tìm việc làm";
   const query = sp.toString();
-  const filters = <JobFilters value={filter} onChange={(p) => update(p)} onReset={reset} />;
+  const filters = <JobFilters value={filter} v2={isV2} onChange={(p) => update(p)} onReset={reset} />;
 
   return (
     <div className="site-container">
@@ -92,6 +87,7 @@ const JobSearchPage = () => {
               <Select
                 value={filter.sort || DEFAULT_SORT}
                 options={SORTS}
+                popupMatchSelectWidth={false}
                 onChange={(sort) => update({ sort })}
                 style={{ width: 170 }}
                 aria-label="Sắp xếp"
@@ -99,7 +95,7 @@ const JobSearchPage = () => {
             </div>
           </div>
 
-          <FilterChips value={filter} onChange={(p) => update(p)} onReset={reset} />
+          <FilterChips value={filter} v2={isV2} onChange={(p) => update(p)} onReset={reset} />
 
           {isError && (
             <Alert

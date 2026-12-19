@@ -16,8 +16,6 @@ interface IProps {
   title?: string;
 }
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-
 /** Lưới công ty (trang chủ: nhà tuyển dụng nổi bật; trang /cong-ty: có phân trang + tìm kiếm) */
 const CompanyCard = ({ showPagination = false, pageSize = 8, keyword = "", title = "Nhà tuyển dụng hàng đầu" }: IProps) => {
   const [current, setCurrent] = useState(1);
@@ -27,9 +25,7 @@ const CompanyCard = ({ showPagination = false, pageSize = 8, keyword = "", title
 
   useEffect(() => setCurrent(1), [kw]);
 
-  let query = `current=${current}&pageSize=${pageSize}&sort=-updatedAt`;
-  if (kw) query += `&name=/${encodeURIComponent(escapeRegex(kw))}/i`;
-  const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery(companyListQuery(query));
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery(companyListQuery({ page: current, pageSize, keyword: kw }));
   const items = data?.result ?? [];
   const total = data?.meta?.total ?? 0;
   const listKey = items.map((c) => c._id).join(",");

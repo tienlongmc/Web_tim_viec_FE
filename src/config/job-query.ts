@@ -15,10 +15,21 @@ export interface IJobFilter {
   pageSize?: number;
 }
 
+/** Tham số gọi danh sách việc (bộ lọc + giới hạn theo công ty) */
+export interface IJobListParams extends IJobFilter {
+  companyId?: string;
+}
+
 export const DEFAULT_SORT = "-updatedAt";
 export const DEFAULT_PAGE_SIZE = 12;
 
-const list = (v: string | null) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
+const list = (v: string | null) =>
+  v
+    ? v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 
 /** URLSearchParams -> bộ lọc */
 export const parseFilter = (sp: URLSearchParams): IJobFilter => {
@@ -37,11 +48,13 @@ export const parseFilter = (sp: URLSearchParams): IJobFilter => {
   };
 };
 
-/** Bộ lọc -> URLSearchParams (bỏ giá trị rỗng/mặc định để URL gọn) */
+/** Bộ lọc -> chuỗi query của URL trang (bỏ giá trị rỗng / mặc định để URL gọn) */
 export const filterToSearch = (f: IJobFilter): string => {
   const sp = new URLSearchParams();
   if (f.q) sp.set("q", f.q);
-  const arr = (k: string, v?: string[]) => v && v.length && sp.set(k, v.join(","));
+  const arr = (k: string, v?: string[]) => {
+    if (v && v.length) sp.set(k, v.join(","));
+  };
   arr("loc", f.loc);
   arr("cat", f.cat);
   arr("skills", f.skills);
@@ -55,46 +68,78 @@ export const filterToSearch = (f: IJobFilter): string => {
 };
 
 const enc = encodeURIComponent;
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\/]/g, "\$&");
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+const isValidRegex = (source: string) => {
+  try {
+    new RegExp(source);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /**
- * Bộ lọc -> query string cho GET /api/v1/jobs (api-query-params ở BE).
- * Hợp đồng với BE: q, skills (in), location (in), category, level, workType,
- * salary>=a&salary<=b, salaryNegotiable, experience>=n, sort, current, pageSize.
+ * Điều kiện "trường chứa từ khóa" theo cú pháp aqp: field=/từ khóa/i
+ *
+ *  - Backend mới tự escape phần giữa 2 dấu "/" => frontend KHÔNG escape (escape 2 lần sẽ không khớp).
+ *    Nhưng aqp vẫn phải dựng được RegExp từ chuỗi gửi lên: nếu chuỗi không phải regex hợp lệ
+ *    (ví dụ "C++", "(abc") thì bỏ ký tự đặc biệt đi.
+ *  - Backend cũ dùng thẳng regex => frontend phải escape ký tự đặc biệt.
  */
-export const buildJobQuery = (f: IJobFilter): string => {
-  const parts: string[] = [
-    `current=${f.page ?? 1}`,
-    `pageSize=${f.pageSize ?? DEFAULT_PAGE_SIZE}`,
-  ];
-  if (f.q) parts.push(`q=${enc(f.q)}`);
-  const inList = (key: string, v?: string[]) => v && v.length && parts.push(`${key}=${v.map(enc).join(",")}`);
+export const containsParam = (field: string, keyword: string, v2: boolean) => {
+  const raw = keyword.trim();
+  let source: string;
+  if (v2) source = isValidRegex(raw) ? raw : raw.replace(REGEX_SPECIAL, " ").trim();
+  else source = raw.replace(REGEX_SPECIAL, "\\$&");
+  return `${field}=/${enc(source)}/i`;
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Bộ lọc -> query string cho GET /api/v1/jobs (api-query-params ở backend).
+ *
+ * Backend mới (v2): q (tên / kỹ năng / công ty), skills, location, category, level, workType,
+ *   salary>=a&salary<=b, salaryNegotiable, experience>=n&experience<=m, company._id, sort, current, pageSize.
+ *   Backend tự ẩn tin đã đóng / hết hạn với khách.
+ * Backend cũ: không có q và các trường mới => tìm theo tên bằng name=/.../i, bỏ các bộ lọc
+ *   ngành nghề / hình thức / kinh nghiệm / thỏa thuận, và tự thêm điều kiện chỉ lấy tin đang mở, còn hạn.
+ */
+export const buildJobQuery = (f: IJobListParams, v2: boolean): string => {
+  const parts: string[] = [`current=${f.page ?? 1}`, `pageSize=${f.pageSize ?? DEFAULT_PAGE_SIZE}`];
+  const inList = (key: string, v?: string[]) => {
+    if (v && v.length) parts.push(`${key}=${v.map(enc).join(",")}`);
+  };
+
+  if (f.q) parts.push(v2 ? `q=${enc(f.q)}` : containsParam("name", f.q, false));
   inList("skills", f.skills);
   if (f.loc?.length) inList("location", expandLocations(f.loc));
-  inList("category", f.cat);
   inList("level", f.level);
-  inList("workType", f.type);
+  if (f.companyId) parts.push(`company._id=${enc(f.companyId)}`);
 
-  if (f.salary) {
+  const salary = SALARY_RANGES.find((s) => s.value === f.salary);
+  if (salary?.min !== undefined) parts.push(`salary>=${salary.min}`);
+  if (salary?.max !== undefined) parts.push(`salary<=${salary.max}`);
+
+  if (v2) {
+    inList("category", f.cat);
+    inList("workType", f.type);
     if (f.salary === "negotiable") parts.push("salaryNegotiable=true");
-    const r = SALARY_RANGES.find((s) => s.value === f.salary);
-    if (r?.min !== undefined) parts.push(`salary>=${r.min}`);
-    if (r?.max !== undefined) parts.push(`salary<=${r.max}`);
+    const exp = EXPERIENCES.find((x) => x.value === f.exp);
+    if (exp?.min !== undefined) parts.push(`experience>=${exp.min}`);
+    if (exp?.max !== undefined) parts.push(`experience<=${exp.max}`);
+  } else {
+    parts.push("isActive=true", `endDate>=${today()}`);
   }
-  if (f.exp) {
-    const e = EXPERIENCES.find((x) => x.value === f.exp);
-    if (e?.min !== undefined) parts.push(`experience>=${e.min}`);
-    if (e?.max !== undefined) parts.push(`experience<=${e.max}`);
-  }
+
   parts.push(`sort=${f.sort || DEFAULT_SORT}`);
   return parts.join("&");
 };
 
-/** Query gợi ý dự phòng khi BE chưa có /jobs/suggest */
-export const buildSuggestFallbackQuery = (q: string) =>
-  `current=1&pageSize=8&name=/${enc(escapeRegex(q))}/i&sort=-updatedAt`;
-
-export const countActiveFilters = (f: IJobFilter) =>
-  [f.loc, f.cat, f.skills, f.level, f.type].reduce((n, v) => n + (v?.length ? 1 : 0), 0) +
-  (f.salary ? 1 : 0) +
-  (f.exp ? 1 : 0);
+/** Số nhóm bộ lọc đang bật (v2=false: không tính các bộ lọc backend cũ không hỗ trợ) */
+export const countActiveFilters = (f: IJobFilter, v2 = true) => {
+  const lists = v2 ? [f.loc, f.cat, f.skills, f.level, f.type] : [f.loc, f.skills, f.level];
+  const salary = f.salary && (v2 || f.salary !== "negotiable") ? 1 : 0;
+  return lists.reduce((n, v) => n + (v?.length ? 1 : 0), 0) + salary + (v2 && f.exp ? 1 : 0);
+};

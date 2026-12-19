@@ -4,6 +4,7 @@ import { Button, Form, Input, InputNumber, Select } from "antd";
 import { callRegister } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
 import Seo from "@/components/share/seo";
+import { trimValue } from "@/config/format";
 import AuthCard from "@/components/auth/auth-card";
 
 interface IRegisterForm {
@@ -47,7 +48,7 @@ const RegisterPage = () => {
         <Form.Item label="Họ và tên" name="name" rules={[{ required: true, whitespace: true, message: "Vui lòng nhập họ và tên" }, { max: 100, message: "Tối đa 100 ký tự" }]}>
           <Input size="large" autoComplete="name" />
         </Form.Item>
-        <Form.Item label="Email" name="email" rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
+        <Form.Item label="Email" name="email" normalize={trimValue} rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
           <Input size="large" autoComplete="email" inputMode="email" />
         </Form.Item>
         <Form.Item

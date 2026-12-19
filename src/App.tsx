@@ -4,6 +4,7 @@ import { App as AntApp } from "antd";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { fetchAccount, setLogoutAction } from "./redux/slice/accountSlide";
 import { loadSavedJobIds, resetSavedJobs } from "./redux/slice/savedJobSlice";
+import { ensureCaps } from "./config/backend";
 import { clearUserQueries, queryClient } from "./config/query-client";
 import { jobDetailQuery } from "./config/queries";
 import { idFromSlug } from "./config/format";
@@ -13,6 +14,9 @@ import { routes } from "./routes";
 // Tạo router 1 lần (ngoài component) để không dựng lại mỗi lần render
 const router = createBrowserRouter(routes);
 
+// Dò backend là bản cũ hay mới ngay từ đầu (song song với việc tải code) để truy vấn đầu tiên không phải chờ
+void ensureCaps();
+
 // Tải ngay chunk của trang đang mở (song song với việc dựng khung) thay vì chờ React render tới
 if (typeof window !== "undefined") void preloadPath(window.location.pathname);
 
@@ -20,6 +24,7 @@ export default function App() {
   const dispatch = useAppDispatch();
   const { message } = AntApp.useApp();
   const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const userId = useAppSelector((s) => s.account.user._id);
 
   // Khôi phục phiên khi mở app (cookie refresh httpOnly)
   useEffect(() => {
@@ -41,12 +46,12 @@ export default function App() {
 
   // Dữ liệu riêng của tài khoản: nạp khi đăng nhập, xóa sạch khi đăng xuất
   useEffect(() => {
-    if (isAuthenticated) dispatch(loadSavedJobIds());
+    if (isAuthenticated && userId) dispatch(loadSavedJobIds(userId));
     else {
       dispatch(resetSavedJobs());
       clearUserQueries();
     }
-  }, [isAuthenticated, dispatch]);
+  }, [isAuthenticated, userId, dispatch]);
 
   // Rê chuột / chạm vào link: tải trước code trang đó; link việc làm thì tải trước cả dữ liệu
   useEffect(() => {

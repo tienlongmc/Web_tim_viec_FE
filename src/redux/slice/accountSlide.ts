@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { callFetchAccount } from "@/config/api";
-import { refreshAccessToken } from "@/config/axios-customize";
-import { clearAccessToken, getAccessToken, purgeLegacyToken } from "@/config/token";
+import { restoreSession } from "@/config/session";
+import { clearAccessToken } from "@/config/token";
 
 export interface IAccountUser {
   _id: string;
@@ -23,17 +23,16 @@ export interface IAccountUser {
 }
 
 /**
- * Khởi động phiên: nếu chưa có access token trong RAM thì gọi /auth/refresh
- * (cookie httpOnly), sau đó lấy /auth/account. Luôn kết thúc với isLoading=false.
+ * Khôi phục phiên khi mở app. Luôn kết thúc với isLoading=false (không còn kẹt loading ở /admin).
+ *
+ * Cách tìm lại phiên cho backend cũ / mới: xem config/session.ts.
  */
 export const fetchAccount = createAsyncThunk("account/fetchAccount", async (_, { rejectWithValue }) => {
-  purgeLegacyToken();
-  if (!getAccessToken()) {
-    const refreshed = await refreshAccessToken();
-    if (!refreshed?.access_token) return rejectWithValue("NO_SESSION");
-  }
-  const res = await callFetchAccount();
+  if (!(await restoreSession())) return rejectWithValue("NO_SESSION");
+  const res = await callFetchAccount(true);
   if (res?.data?.user) return res.data;
+  // token hỏng / bị thu hồi: xóa hẳn, coi như khách
+  if (Number(res?.statusCode) === 401 || Number(res?.statusCode) === 403) clearAccessToken();
   return rejectWithValue(res?.message ?? "NO_SESSION");
 });
 
@@ -68,14 +67,20 @@ const initialState: IState = {
   activeMenu: "home",
 };
 
-const fillUser = (state: IState, u: Partial<IAccountUser> | undefined) => {
+type RawUser = Partial<IAccountUser> & { permission?: IAccountUser["permissions"] };
+
+const fillUser = (state: IState, u: RawUser | undefined) => {
   const base = emptyUser();
+  const { permission, ...rest } = u ?? {};
   state.user = {
     ...base,
-    ...u,
-    role: u?.role ?? base.role,
-    company: u?.company ?? base.company,
-    permissions: u?.permissions ?? [],
+    ...rest,
+    _id: rest._id ? String(rest._id) : "",
+    role: rest.role ?? base.role,
+    company: rest.company ?? base.company,
+    // backend cũ trả "permission" (số ít) ở /auth/login
+    permissions: rest.permissions ?? permission ?? [],
+    avatar: rest.avatar ?? "",
   } as IAccountUser;
 };
 
@@ -86,7 +91,7 @@ export const accountSlide = createSlice({
     setActiveMenu: (state, action: PayloadAction<string>) => {
       state.activeMenu = action.payload;
     },
-    setUserLoginInfo: (state, action: PayloadAction<Partial<IAccountUser> | undefined>) => {
+    setUserLoginInfo: (state, action: PayloadAction<RawUser | undefined>) => {
       state.isAuthenticated = true;
       state.isLoading = false;
       fillUser(state, action.payload);
@@ -109,7 +114,7 @@ export const accountSlide = createSlice({
     builder.addCase(fetchAccount.fulfilled, (state, action) => {
       state.isAuthenticated = true;
       state.isLoading = false;
-      fillUser(state, action.payload?.user as Partial<IAccountUser>);
+      fillUser(state, action.payload?.user as RawUser);
     });
     builder.addCase(fetchAccount.rejected, (state) => {
       state.isAuthenticated = false;

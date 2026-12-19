@@ -8,33 +8,49 @@ import {
   callFetchResumeByUser,
   callFetchSavedJobs,
   callFetchSimilarJobs,
+  callFetchUserById,
   callSearchJobs,
   callSuggestJobs,
 } from "./api";
-import { ApiError, getErrorMessage } from "./axios-customize";
-import { buildSuggestFallbackQuery } from "./job-query";
+import { ApiError, getErrorMessage, isOk } from "./axios-customize";
+import { ensureCaps } from "./backend";
+import { buildJobQuery, containsParam } from "./job-query";
+import type { IJobListParams } from "./job-query";
 import { queryClient } from "./query-client";
+import { readLocalSaved } from "./saved-jobs";
 import type { IBackendRes, ICompany, IJob, IJobSuggest, IModelPaginate, IResume, IUserProfile } from "@/types/backend";
 
 /**
  * Định nghĩa truy vấn dữ liệu dùng chung (TanStack Query).
+ * Mỗi truy vấn tự chờ kết quả nhận biết backend (ensureCaps) rồi chọn API mới hoặc API cũ,
+ * nên các màn hình không phải quan tâm backend là bản nào.
  * Khóa bắt đầu bằng "me" là dữ liệu riêng của tài khoản => xóa khi đăng xuất.
  */
 
 /** Body {statusCode, message, data} -> data, hoặc ném ApiError (có statusCode) */
 export const unwrap = async <T>(request: Promise<IBackendRes<T>>): Promise<T> => {
   const res = await request;
+  if (isOk(res) && res.data !== undefined && res.data !== null) return res.data;
   const code = Number(res?.statusCode);
-  if (code >= 200 && code < 300 && res.data !== undefined && res.data !== null) return res.data;
   throw new ApiError(getErrorMessage(res), Number.isFinite(code) ? code : 0);
 };
 
+/** Backend cũ trả chuỗi ("not found job") với mã 200 khi không tìm thấy => phải kiểm tra là object có _id */
 const isDoc = (v: unknown): v is { _id: string } => !!v && typeof v === "object" && "_id" in v;
 
-export const jobListQuery = (query: string) =>
+const refId = (v: unknown): string | undefined => (v && typeof v === "object" ? String((v as { _id?: unknown })._id ?? "") : v ? String(v) : undefined);
+
+// ---------------------------------------------------------------------------
+// Việc làm
+// ---------------------------------------------------------------------------
+
+export const jobListQuery = (params: IJobListParams) =>
   queryOptions({
-    queryKey: ["jobs", "list", query] as const,
-    queryFn: () => unwrap<IModelPaginate<IJob>>(callSearchJobs(query)),
+    queryKey: ["jobs", "list", params] as const,
+    queryFn: async () => {
+      const { v2 } = await ensureCaps();
+      return unwrap<IModelPaginate<IJob>>(callSearchJobs(buildJobQuery(params, v2)));
+    },
     placeholderData: keepPreviousData,
   });
 
@@ -48,37 +64,53 @@ export const jobDetailQuery = (id: string) =>
     },
   });
 
+/** Việc tương tự: backend mới có API riêng; bản cũ (hoặc API lỗi) thì lấy việc cùng kỹ năng */
 export const similarJobsQuery = (job: Pick<IJob, "_id" | "skills">) =>
   queryOptions({
     queryKey: ["jobs", "similar", job._id] as const,
     queryFn: async (): Promise<IJob[]> => {
-      const res = await callFetchSimilarJobs(job._id as string);
-      if (Array.isArray(res?.data)) return res.data;
-      // dự phòng: lọc theo kỹ năng
-      const skills = (job.skills ?? []).slice(0, 3).map(encodeURIComponent).join(",");
-      const fb = await callSearchJobs(`current=1&pageSize=7${skills ? `&skills=${skills}` : ""}&sort=-updatedAt`);
+      const { v2 } = await ensureCaps();
+      if (v2) {
+        const res = await callFetchSimilarJobs(job._id as string);
+        if (Array.isArray(res?.data)) return res.data;
+      }
+      const skills = (job.skills ?? []).slice(0, 3);
+      if (!skills.length) return [];
+      const fb = await callSearchJobs(buildJobQuery({ skills, pageSize: 7 }, v2));
       return (fb?.data?.result ?? []).filter((j) => j._id !== job._id).slice(0, 6);
     },
     staleTime: 5 * 60_000,
   });
 
-/** Gợi ý từ khóa: GET /jobs/suggest, dự phòng GET /jobs?name=/q/i. Có cache 5 phút. */
+/** Gợi ý từ khóa. Có cache 5 phút. */
 export const fetchSuggestions = (q: string): Promise<IJobSuggest[]> =>
   queryClient.fetchQuery({
     queryKey: ["jobs", "suggest", q.toLowerCase()] as const,
     queryFn: async (): Promise<IJobSuggest[]> => {
-      const res = await callSuggestJobs(q);
-      if (Array.isArray(res?.data)) return res.data;
-      const fb = await callSearchJobs(buildSuggestFallbackQuery(q));
+      const { v2 } = await ensureCaps();
+      if (v2) {
+        const res = await callSuggestJobs(q);
+        if (Array.isArray(res?.data)) return res.data;
+      }
+      const fb = await callSearchJobs(buildJobQuery({ q, pageSize: 8 }, v2));
       return (fb?.data?.result ?? []).map((j) => ({ _id: j._id as string, name: j.name, slug: j.slug }));
     },
     staleTime: 5 * 60_000,
   });
 
-export const companyListQuery = (query: string) =>
+// ---------------------------------------------------------------------------
+// Công ty
+// ---------------------------------------------------------------------------
+
+export const companyListQuery = (params: { page: number; pageSize: number; keyword?: string }) =>
   queryOptions({
-    queryKey: ["companies", "list", query] as const,
-    queryFn: () => unwrap<IModelPaginate<ICompany>>(callFetchCompany(query)),
+    queryKey: ["companies", "list", params] as const,
+    queryFn: async () => {
+      const { v2 } = await ensureCaps();
+      let query = `current=${params.page}&pageSize=${params.pageSize}&sort=-updatedAt`;
+      if (params.keyword?.trim()) query += `&${containsParam("name", params.keyword, v2)}`;
+      return unwrap<IModelPaginate<ICompany>>(callFetchCompany(query));
+    },
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });
@@ -94,23 +126,60 @@ export const companyDetailQuery = (id: string) =>
     staleTime: 5 * 60_000,
   });
 
-// ----- dữ liệu riêng của tài khoản -----
+// ---------------------------------------------------------------------------
+// Dữ liệu riêng của tài khoản
+// ---------------------------------------------------------------------------
 
-export const savedJobsQuery = (page: number, pageSize: number) =>
+/**
+ * Việc đã lưu (1 trang).
+ * Backend cũ: lấy id lưu trên trình duyệt rồi tải chi tiết từng việc (việc đã bị xóa thì bỏ qua).
+ */
+export const savedJobsQuery = (userId: string, page: number, pageSize: number) =>
   queryOptions({
-    queryKey: ["me", "saved-jobs", page, pageSize] as const,
-    queryFn: () => unwrap<IModelPaginate<IJob>>(callFetchSavedJobs(page, pageSize)),
+    queryKey: ["me", "saved-jobs", userId, page, pageSize] as const,
+    queryFn: async (): Promise<IModelPaginate<IJob>> => {
+      const { v2 } = await ensureCaps();
+      if (v2) return unwrap<IModelPaginate<IJob>>(callFetchSavedJobs(page, pageSize));
+      const ids = readLocalSaved(userId);
+      const pageIds = ids.slice((page - 1) * pageSize, page * pageSize);
+      const jobs = await Promise.all(pageIds.map((id) => queryClient.fetchQuery(jobDetailQuery(id)).catch(() => null)));
+      return {
+        meta: { current: page, pageSize, pages: Math.ceil(ids.length / pageSize), total: ids.length },
+        result: jobs.filter((j): j is IJob => !!j),
+      };
+    },
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
 
+/** Toàn bộ hồ sơ đã nộp (POST /resumes/by-user, có ở cả 2 bản backend), mới nhất trước */
+export const myResumeHistoryQuery = () =>
+  queryOptions({
+    queryKey: ["me", "resume-history"] as const,
+    queryFn: async (): Promise<IResume[]> => {
+      const res = await callFetchResumeByUser();
+      if (Array.isArray(res?.data)) return res.data;
+      if (isOk(res)) return [];
+      throw new ApiError(getErrorMessage(res, "Không tải được danh sách ứng tuyển."), Number(res?.statusCode) || 0);
+    },
+    staleTime: 0,
+  });
+
+/** Việc đã ứng tuyển (1 trang). Backend cũ không có phân trang => chia trang ở trình duyệt. */
 export const myResumesQuery = (page: number, pageSize: number) =>
   queryOptions({
     queryKey: ["me", "resumes", page, pageSize] as const,
     queryFn: async (): Promise<IModelPaginate<IResume>> => {
-      const res = await callFetchMyResumes(page, pageSize);
-      if (res?.data && Array.isArray(res.data.result)) return res.data;
-      throw new ApiError(getErrorMessage(res, "Không tải được danh sách ứng tuyển."), Number(res?.statusCode) || 0);
+      const { v2 } = await ensureCaps();
+      if (v2) {
+        const res = await callFetchMyResumes(page, pageSize);
+        if (res?.data && Array.isArray(res.data.result)) return res.data;
+      }
+      const all = await queryClient.fetchQuery(myResumeHistoryQuery());
+      return {
+        meta: { current: page, pageSize, pages: Math.ceil(all.length / pageSize), total: all.length },
+        result: all.slice((page - 1) * pageSize, page * pageSize),
+      };
     },
     placeholderData: keepPreviousData,
     staleTime: 0,
@@ -121,30 +190,38 @@ export const appliedQuery = (jobId: string) =>
   queryOptions({
     queryKey: ["me", "applied", jobId] as const,
     queryFn: async (): Promise<boolean> => {
-      const res = await callFetchMyResumes(1, 1, jobId);
-      return (res?.data?.meta?.total ?? 0) > 0;
+      const { v2 } = await ensureCaps();
+      if (v2) {
+        const res = await callFetchMyResumes(1, 1, jobId);
+        const result = res?.data?.result;
+        if (Array.isArray(result)) {
+          if (!result.length) return false;
+          // chỉ tin kết quả khi backend thật sự lọc theo jobId
+          if (refId(result[0].jobId) === jobId) return true;
+        }
+      }
+      const all = await queryClient.fetchQuery(myResumeHistoryQuery());
+      return all.some((r) => refId(r.jobId) === jobId);
     },
     staleTime: 0,
   });
 
-/** CV đã dùng ở các lần nộp trước (để chọn lại khi ứng tuyển) */
-export const myResumeHistoryQuery = () =>
+/**
+ * Hồ sơ của tôi. Backend mới: GET /users/profile (đủ trường).
+ * Backend cũ: GET /users/:id (chỉ có tên, tuổi, giới tính, địa chỉ).
+ */
+export const profileQuery = (userId: string) =>
   queryOptions({
-    queryKey: ["me", "resume-history"] as const,
-    queryFn: async (): Promise<IResume[]> => {
-      const res = await callFetchResumeByUser();
-      return Array.isArray(res?.data) ? res.data : [];
-    },
-    staleTime: 0,
-  });
-
-export const profileQuery = () =>
-  queryOptions({
-    queryKey: ["me", "profile"] as const,
+    queryKey: ["me", "profile", userId] as const,
     queryFn: async (): Promise<IUserProfile> => {
-      const profile = await unwrap<IUserProfile>(callFetchProfile());
-      if (!isDoc(profile)) throw new ApiError("Không tải được hồ sơ", 500);
-      return profile;
+      const { v2 } = await ensureCaps();
+      if (v2) {
+        const res = await callFetchProfile();
+        if (isDoc(res?.data)) return res.data;
+      }
+      const res = await callFetchUserById(userId);
+      if (isDoc(res?.data)) return res.data as IUserProfile;
+      throw new ApiError(getErrorMessage(res, "Không tải được hồ sơ."), Number(res?.statusCode) || 500);
     },
     staleTime: 0,
   });

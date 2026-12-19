@@ -1,62 +1,31 @@
-import DataTable from "@/components/client/data-table";
-import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { IResume } from "@/types/backend";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
-import {
-  ActionType,
-  ProColumns,
-  ProFormSelect,
-} from "@ant-design/pro-components";
-import {
-  Button,
-  Popconfirm,
-  Select,
-  Space,
-  Tag,
-  message,
-  notification,
-} from "antd";
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
+import { Tag } from "antd";
+import { ActionType, ProColumns, ProFormSelect } from "@ant-design/pro-components";
 import dayjs from "dayjs";
-import { callDeleteResume } from "@/config/api";
 import queryString from "query-string";
-import { useNavigate } from "react-router-dom";
-import { fetchResume } from "@/redux/slice/resumeSlide";
-import ViewDetailResume from "@/components/admin/resume/view.resume";
-import { ALL_PERMISSIONS } from "@/config/permissions";
+import DataTable from "@/components/client/data-table";
+import ViewDetailResume, { RESUME_STATUS_OPTIONS } from "@/components/admin/resume/view.resume";
 import Access from "@/components/share/access";
+import { ALL_PERMISSIONS } from "@/config/permissions";
+import { getAppRole } from "@/config/roles";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { fetchResume } from "@/redux/slice/resumeSlide";
+import { IResume } from "@/types/backend";
 
+const STATUS_COLOR: Record<string, string> = { PENDING: "default", REVIEWING: "processing", APPROVED: "success", REJECTED: "error" };
+const statusLabel = (s: string) => RESUME_STATUS_OPTIONS.find((o) => o.value === s)?.label ?? s;
+
+/** Danh sách hồ sơ ứng tuyển. Nhà tuyển dụng chỉ thấy hồ sơ của công ty mình (BE cũng tự giới hạn). */
 const ResumePage = () => {
   const tableRef = useRef<ActionType>();
-
+  const dispatch = useAppDispatch();
   const isFetching = useAppSelector((state) => state.resume.isFetching);
   const meta = useAppSelector((state) => state.resume.meta);
   const resumes = useAppSelector((state) => state.resume.result);
-  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.account.user);
-  // console.log("adjad",user)
-  let companyId: any = null; // Lấy companyId từ user
-  const userRole = user.role.name;
-  if (userRole === "HR") {
-    companyId = user?.company._id;
-  }
+  const employerCompanyId = getAppRole(user.role) === "employer" ? user.company?._id : undefined;
   const [dataInit, setDataInit] = useState<IResume | null>(null);
-  const [openViewDetail, setOpenViewDetail] = useState<boolean>(false);
-
-  const handleDeleteResume = async (_id: string | undefined) => {
-    if (_id) {
-      const res = await callDeleteResume(_id);
-      if (res && res.data) {
-        message.success("Đã xóa hồ sơ");
-        reloadTable();
-      } else {
-        notification.error({
-          message: "Có lỗi xảy ra",
-          description: res.message,
-        });
-      }
-    }
-  };
+  const [openViewDetail, setOpenViewDetail] = useState(false);
 
   const reloadTable = () => {
     tableRef?.current?.reload();
@@ -64,150 +33,67 @@ const ResumePage = () => {
 
   const columns: ProColumns<IResume>[] = [
     {
-      title: "Mã",
-      dataIndex: "_id",
-      width: 250,
-      render: (text, record, index, action) => {
-        return (
-          <a
-            href="#"
-            onClick={() => {
-              setOpenViewDetail(true);
-              setDataInit(record);
-            }}
-          >
-            {record._id}
-          </a>
-        );
-      },
+      title: "Ứng viên",
+      dataIndex: "email",
       hideInSearch: true,
+      render: (_dom, record) => (
+        <a
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            setDataInit(record);
+            setOpenViewDetail(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              setDataInit(record);
+              setOpenViewDetail(true);
+            }
+          }}
+        >
+          {record.email || record._id}
+        </a>
+      ),
     },
     {
       title: "Trạng thái",
       dataIndex: "status",
       sorter: true,
-      renderFormItem: (item, props, form) => (
-        <ProFormSelect
-          showSearch
-          mode="multiple"
-          allowClear
-          valueEnum={{
-            PENDING: "PENDING",
-            REVIEWING: "REVIEWING",
-            APPROVED: "APPROVED",
-            REJECTED: "REJECTED",
-          }}
-          placeholder="Chọn level"
-        />
-      ),
+      render: (_dom, record) => <Tag color={STATUS_COLOR[record.status]}>{statusLabel(record.status)}</Tag>,
+      renderFormItem: () => <ProFormSelect showSearch mode="multiple" allowClear options={RESUME_STATUS_OPTIONS} placeholder="Chọn trạng thái" />,
     },
-
+    { title: "Vị trí", dataIndex: ["jobId", "name"], hideInSearch: true },
+    { title: "Công ty", dataIndex: ["companyId", "name"], hideInSearch: true },
     {
-      title: "Vị trí",
-      dataIndex: ["jobId", "name"],
-      hideInSearch: true,
-    },
-    {
-      title: "Công ty",
-      dataIndex: ["companyId", "name"],
-      hideInSearch: true,
-    },
-
-    {
-      title: "Ngày tạo",
+      title: "Ngày nộp",
       dataIndex: "createdAt",
-      width: 200,
+      width: 170,
       sorter: true,
-      render: (text, record, index, action) => {
-        return <>{dayjs(record.createdAt).format("DD-MM-YYYY HH:mm:ss")}</>;
-      },
       hideInSearch: true,
+      render: (_dom, record) => <>{dayjs(record.createdAt).format("DD/MM/YYYY HH:mm")}</>,
     },
     {
       title: "Ngày cập nhật",
       dataIndex: "updatedAt",
-      width: 200,
+      width: 170,
       sorter: true,
-      render: (text, record, index, action) => {
-        return <>{dayjs(record.updatedAt).format("DD-MM-YYYY HH:mm:ss")}</>;
-      },
       hideInSearch: true,
+      render: (_dom, record) => <>{dayjs(record.updatedAt).format("DD/MM/YYYY HH:mm")}</>,
     },
-    // {
-
-    //     title: 'Thao tác',
-    //     hideInSearch: true,
-    //     width: 50,
-    //     render: (_value, entity, _index, _action) => (
-    //         <Space>
-    //             <EditOutlined
-    //                 style={{
-    //                     fontSize: 20,
-    //                     color: '#ffa500',
-    //                 }}
-    //                 type=""
-    //                 onClick={() => {
-    //                     navigate(`/admin/job/upsert?id=${entity._id}`)
-    //                 }}
-    //             />
-
-    //             <Popconfirm
-    //                 placement="leftTop"
-    //                 title={"Xác nhận xóa resume"}
-    //                 description={"Bạn có chắc chắn muốn xóa resume này ?"}
-    //                 onConfirm={() => handleDeleteResume(entity._id)}
-    //                 okText="Xác nhận"
-    //                 cancelText="Hủy"
-    //             >
-    //                 <span style={{ cursor: "pointer", margin: "0 10px" }}>
-    //                     <DeleteOutlined
-    //                         style={{
-    //                             fontSize: 20,
-    //                             color: '#ff4d4f',
-    //                         }}
-    //                     />
-    //                 </span>
-    //             </Popconfirm>
-    //         </Space>
-    //     ),
-
-    // },
   ];
 
-  const buildQuery = (params: any, sort: any, filter: any) => {
+  const buildQuery = (params: any, sort: any) => {
     const clone = { ...params };
-    // if (clone.name) clone.name = `/${clone.name}/i`;
-    // if (clone.salary) clone.salary = `/${clone.salary}/i`;
-    if (clone?.status?.length) {
-      clone.status = clone.status.join(",");
-    }
+    if (clone?.status?.length) clone.status = clone.status.join(",");
+    else delete clone.status;
+    if (employerCompanyId) clone.companyId = employerCompanyId;
 
-    let temp = queryString.stringify(clone);
-
-    let sortBy = "";
-    if (sort && sort.status) {
-      sortBy = sort.status === "ascend" ? "sort=status" : "sort=-status";
+    let sortBy = "sort=-updatedAt";
+    for (const key of ["status", "createdAt", "updatedAt"]) {
+      if (sort?.[key]) sortBy = sort[key] === "ascend" ? `sort=${key}` : `sort=-${key}`;
     }
-
-    if (sort && sort.createdAt) {
-      sortBy =
-        sort.createdAt === "ascend" ? "sort=createdAt" : "sort=-createdAt";
-    }
-    if (sort && sort.updatedAt) {
-      sortBy =
-        sort.updatedAt === "ascend" ? "sort=updatedAt" : "sort=-updatedAt";
-    }
-
-    //mặc định sort theo updatedAt
-    if (Object.keys(sortBy).length === 0) {
-      temp = `${temp}&sort=-updatedAt`;
-    } else {
-      temp = `${temp}&${sortBy}`;
-    }
-
-    temp +=
-      "&populate=companyId,jobId&fields=companyId._id, companyId.name, companyId.logo, jobId._id, jobId.name";
-    return temp;
+    // populate tên vị trí + công ty; KHÔNG có dấu cách trong fields (aqp tách theo dấu phẩy)
+    return `${queryString.stringify(clone)}&${sortBy}&populate=companyId,jobId&fields=companyId._id,companyId.name,companyId.logo,jobId._id,jobId.name`;
   };
 
   return (
@@ -220,14 +106,8 @@ const ResumePage = () => {
           loading={isFetching}
           columns={columns}
           dataSource={resumes}
-          request={async (params, sort, filter): Promise<any> => {
-            let queryParams = { ...params };
-            if (userRole == "HR") {
-              queryParams["companyId"] = companyId;
-            }
-            const query = buildQuery(queryParams, sort, filter);
-            dispatch(fetchResume({ query })).then((result) => {
-            });
+          request={async (params, sort): Promise<any> => {
+            await dispatch(fetchResume({ query: buildQuery(params, sort) }));
           }}
           scroll={{ x: true }}
           pagination={{
@@ -235,28 +115,17 @@ const ResumePage = () => {
             pageSize: meta.pageSize,
             showSizeChanger: true,
             total: meta.total,
-            showTotal: (total, range) => {
-              return (
-                <div>
-                  {" "}
-                  {range[0]}-{range[1]} trên {total} dòng
-                </div>
-              );
-            },
+            showTotal: (total, range) => (
+              <div>
+                {range[0]}-{range[1]} trên {total} dòng
+              </div>
+            ),
           }}
           rowSelection={false}
-          toolBarRender={(_action, _rows): any => {
-            return <></>;
-          }}
+          toolBarRender={false}
         />
       </Access>
-      <ViewDetailResume
-        open={openViewDetail}
-        onClose={setOpenViewDetail}
-        dataInit={dataInit}
-        setDataInit={setDataInit}
-        reloadTable={reloadTable}
-      />
+      <ViewDetailResume open={openViewDetail} onClose={setOpenViewDetail} dataInit={dataInit} setDataInit={setDataInit} reloadTable={reloadTable} />
     </div>
   );
 };

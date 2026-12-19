@@ -10,13 +10,12 @@ import {
 import {
   Button,
   Popconfirm,
-  Select,
   Space,
   Tag,
   message,
   notification,
 } from "antd";
-import { useState, useRef } from "react";
+import { useRef } from "react";
 import dayjs from "dayjs";
 import { callDeleteJob } from "@/config/api";
 import queryString from "query-string";
@@ -238,7 +237,7 @@ const JobPage = () => {
           columns={columns}
           dataSource={jobs}
           request={async (params, sort, filter): Promise<any> => {
-            let queryParams = { ...params };
+            const queryParams = { ...params };
             if (userRole == "HR") {
               queryParams["company._id"] = companyId;
             }

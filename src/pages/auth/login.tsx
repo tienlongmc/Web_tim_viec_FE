@@ -4,12 +4,14 @@ import { Button, Divider, Form, Input } from "antd";
 import { GoogleOutlined } from "@ant-design/icons";
 import { callGoogleLogin, callLogin } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
-import { setAccessToken } from "@/config/token";
+import { useIsV2 } from "@/config/backend";
+import { establishSession } from "@/config/session";
 import { safeRedirect } from "@/config/safe-redirect";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setUserLoginInfo } from "@/redux/slice/accountSlide";
 import { BRAND } from "@/config/brand";
 import Seo from "@/components/share/seo";
+import { trimValue } from "@/config/format";
 import AuthCard from "@/components/auth/auth-card";
 
 const LoginPage = () => {
@@ -17,6 +19,7 @@ const LoginPage = () => {
   const dispatch = useAppDispatch();
   const [sp] = useSearchParams();
   const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
+  const isV2 = useIsV2();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(
     sp.get("error") === "google" ? "Đăng nhập Google chưa thành công, vui lòng thử lại." : null
@@ -33,14 +36,14 @@ const LoginPage = () => {
     setSubmitting(true);
     setError(null);
     const res = await callLogin(username.trim(), password);
-    setSubmitting(false);
     if (res?.data?.access_token) {
-      setAccessToken(res.data.access_token);
+      await establishSession(res.data.access_token);
       dispatch(setUserLoginInfo(res.data.user));
       navigate(callback, { replace: true });
     } else {
       setError(getErrorMessage(res, "Email hoặc mật khẩu không đúng."));
     }
+    setSubmitting(false);
   };
 
   return (
@@ -59,6 +62,7 @@ const LoginPage = () => {
         <Form.Item
           label="Email"
           name="username"
+          normalize={trimValue}
           rules={[
             { required: true, message: "Vui lòng nhập email" },
             { type: "email", message: "Email không hợp lệ" },
@@ -69,9 +73,12 @@ const LoginPage = () => {
         <Form.Item label="Mật khẩu" name="password" rules={[{ required: true, message: "Vui lòng nhập mật khẩu" }]}>
           <Input.Password size="large" autoComplete="current-password" />
         </Form.Item>
-        <div className="auth-card__aside-link">
-          <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
-        </div>
+        {/* Quên mật khẩu cần API của backend mới */}
+        {isV2 && (
+          <div className="auth-card__aside-link">
+            <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+          </div>
+        )}
         <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
           Đăng nhập
         </Button>

@@ -23,10 +23,7 @@ const ClientCompanyDetailPage = () => {
   const pageRef = useRef<HTMLDivElement>(null);
 
   const { data: company, isPending, error, refetch } = useQuery({ ...companyDetailQuery(id ?? ""), enabled: !!id });
-  const jobsQuery = useQuery({
-    ...jobListQuery(`current=${page}&pageSize=${PAGE_SIZE}&company._id=${id}&sort=-updatedAt`),
-    enabled: !!id,
-  });
+  const jobsQuery = useQuery({ ...jobListQuery({ companyId: id ?? "", page, pageSize: PAGE_SIZE }), enabled: !!id });
   const jobs = jobsQuery.data?.result ?? [];
   const jobTotal = jobsQuery.data?.meta?.total ?? 0;
 

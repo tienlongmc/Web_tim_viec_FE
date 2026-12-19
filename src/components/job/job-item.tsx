@@ -6,6 +6,11 @@ import { getLocationLabel } from "@/config/job-options";
 import { backendFileUrl } from "@/config/env";
 import SaveJobButton from "./save-job-button";
 
+/** Logo lỗi / không tồn tại: ẩn đi thay vì hiện biểu tượng ảnh vỡ */
+export const hideBrokenImage = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.style.visibility = "hidden";
+};
+
 /** Thẻ việc làm dùng chung (trang chủ, tìm kiếm, việc đã lưu, việc tương tự) */
 const JobItem = ({ job, showSave = true }: { job: IJob; showSave?: boolean }) => {
   const href = jobPath(job);
@@ -13,7 +18,7 @@ const JobItem = ({ job, showSave = true }: { job: IJob; showSave?: boolean }) =>
   return (
     <article className="job-item" data-testid="job-item">
       <Link to={href} className="job-item__logo" tabIndex={-1} aria-hidden>
-        {logo ? <img src={logo} alt="" loading="lazy" decoding="async" width={72} height={72} /> : null}
+        {logo ? <img src={logo} alt="" loading="lazy" decoding="async" width={72} height={72} onError={hideBrokenImage} /> : null}
       </Link>
       <div className="job-item__body">
         <Link to={href} className="job-item__title" style={{ paddingRight: showSave ? 32 : 0 }}>

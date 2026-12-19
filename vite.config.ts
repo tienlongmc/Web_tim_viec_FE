@@ -140,9 +140,17 @@ export default defineConfig(({ command, mode }) => {
     console.warn(`\n⚠️  ${msg}\n`);
   }
 
+  // Chế độ cùng origin (VITE_BACKEND_URL=same-origin): khi chạy dev / preview, chuyển tiếp /api và /images
+  // về backend ở DEV_PROXY_TARGET. Cookie đăng nhập thành first-party, backend không cần bật CORS.
+  const proxyTarget = (env.DEV_PROXY_TARGET ?? "").trim().replace(/\/+$/, "");
+  const proxy = proxyTarget
+    ? { "/api": { target: proxyTarget, changeOrigin: true }, "/images": { target: proxyTarget, changeOrigin: true } }
+    : undefined;
+
   return {
     plugins: [
-      react(),
+      // Khi chạy test, esbuild tự biên dịch TSX (plugin React chèn mã Fast Refresh chỉ dành cho trình duyệt)
+      ...(isTest ? [] : [react()]),
       siteHtml(env),
       // `npm run analyze`: xuất dist/stats.html xem thư viện nào chiếm dung lượng
       ...(process.env.ANALYZE ? [visualizer({ filename: "dist/stats.html", gzipSize: true, template: process.env.ANALYZE === "json" ? "raw-data" : "treemap" }) as Plugin] : []),
@@ -154,9 +162,11 @@ export default defineConfig(({ command, mode }) => {
     },
     server: {
       port: toPort(env.PORT),
+      proxy,
     },
     preview: {
       port: toPort(env.PORT),
+      proxy,
     },
     build: {
       target: "es2020",
@@ -184,6 +194,8 @@ export default defineConfig(({ command, mode }) => {
       globals: true,
       setupFiles: ["./src/test/setup.ts"],
       css: false,
+      // Ant Design trong jsdom khá chậm: test có nhiều thao tác cần nhiều thời gian hơn mặc định 5 giây
+      testTimeout: 30000,
       env: { VITE_BACKEND_URL: "http://api.test", VITE_FRONTEND_URL: "http://localhost:3000" },
     },
   };

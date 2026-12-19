@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App, Button, Modal, Radio, Skeleton, Space, Upload } from "antd";
 import type { UploadProps } from "antd";
@@ -9,7 +9,6 @@ import { callCreateResume, callUploadSingleFile } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
 import { myResumeHistoryQuery, profileQuery } from "@/config/queries";
 import { queryClient } from "@/config/query-client";
-import { currentPath } from "@/config/safe-redirect";
 import { Fx } from "@/motion";
 import type { ICvItem, IJob } from "@/types/backend";
 
@@ -37,6 +36,7 @@ const ApplyModal = ({ isModalOpen, setIsModalOpen, jobDetail }: IProps) => {
   const isAuthenticated = useAppSelector((s) => s.account.isAuthenticated);
   const user = useAppSelector((s) => s.account.user);
   const navigate = useNavigate();
+  const location = useLocation();
   const { message } = App.useApp();
   const [choice, setChoice] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState("");
@@ -46,7 +46,7 @@ const ApplyModal = ({ isModalOpen, setIsModalOpen, jobDetail }: IProps) => {
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const enabled = isModalOpen && isAuthenticated;
-  const profile = useQuery({ ...profileQuery(), enabled });
+  const profile = useQuery({ ...profileQuery(user._id), enabled });
   const history = useQuery({ ...myResumeHistoryQuery(), enabled });
   const loadingCvs = enabled && (profile.isPending || history.isPending);
 
@@ -132,7 +132,7 @@ const ApplyModal = ({ isModalOpen, setIsModalOpen, jobDetail }: IProps) => {
 
   const goLogin = () => {
     setIsModalOpen(false);
-    navigate(`/login?callback=${encodeURIComponent(currentPath())}`);
+    navigate(`/login?callback=${encodeURIComponent(location.pathname + location.search)}`);
   };
 
   return (

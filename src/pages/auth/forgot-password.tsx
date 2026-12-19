@@ -4,6 +4,7 @@ import { App, Button, Form, Input } from "antd";
 import { callForgotPassword, callResetPassword } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
 import Seo from "@/components/share/seo";
+import { trimValue } from "@/config/format";
 import AuthCard from "@/components/auth/auth-card";
 
 /** Quên mật khẩu: B1 nhập email nhận mã 6 số; B2 nhập mã + mật khẩu mới */
@@ -45,7 +46,7 @@ const ForgotPasswordPage = () => {
       <Seo title="Quên mật khẩu" path="/quen-mat-khau" />
       {!email ? (
         <Form layout="vertical" onFinish={sendCode} requiredMark={false}>
-          <Form.Item label="Email" name="email" rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
+          <Form.Item label="Email" name="email" normalize={trimValue} rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
             <Input size="large" autoComplete="email" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={loading}>

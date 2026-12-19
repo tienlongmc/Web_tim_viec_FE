@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Empty, Pagination } from "antd";
+import { useBackendCaps } from "@/config/backend";
 import { errorMessage, savedJobsQuery } from "@/config/queries";
+import { useAppSelector } from "@/redux/hooks";
 import { useIsMobile } from "@/hooks/use-media-query";
 import JobList, { JobListSkeleton } from "@/components/job/job-list";
 import Seo from "@/components/share/seo";
@@ -12,7 +14,9 @@ const PAGE_SIZE = 10;
 const SavedJobsPage = () => {
   const [page, setPage] = useState(1);
   const isMobile = useIsMobile();
-  const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery(savedJobsQuery(page, PAGE_SIZE));
+  const userId = useAppSelector((s) => s.account.user._id);
+  const caps = useBackendCaps();
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery(savedJobsQuery(userId, page, PAGE_SIZE));
   const jobs = data?.result ?? [];
   const total = data?.meta?.total ?? 0;
 
@@ -28,6 +32,9 @@ const SavedJobsPage = () => {
         <h1>Việc làm đã lưu</h1>
         <p>Các tin bạn đã lưu để xem lại và ứng tuyển sau{total ? ` (${total})` : ""}.</p>
       </div>
+      {caps && !caps.v2 && (
+        <Alert type="info" showIcon message="Danh sách này đang được lưu trên trình duyệt của thiết bị này." style={{ marginBottom: 12 }} />
+      )}
       {isError && (
         <Alert
           type="error"

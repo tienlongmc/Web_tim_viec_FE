@@ -4,8 +4,9 @@ import { Alert, App, Avatar, Button, Form, Input, InputNumber, List, Select, Ske
 import { DeleteOutlined, UploadOutlined, UserOutlined } from "@ant-design/icons";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setUserLoginInfo } from "@/redux/slice/accountSlide";
-import { callChangePassword, callGetSubscriberSkills, callUpdateProfile, callUpdateSubscriber, callUploadSingleFile } from "@/config/api";
-import { getErrorMessage } from "@/config/axios-customize";
+import { callChangePassword, callGetSubscriberSkills, callUpdateProfile, callUpdateSubscriber, callUpdateUserBasic, callUploadSingleFile } from "@/config/api";
+import { getErrorMessage, isOk as ok } from "@/config/axios-customize";
+import { useBackendCaps } from "@/config/backend";
 import { errorMessage, profileQuery } from "@/config/queries";
 import { queryClient } from "@/config/query-client";
 import { backendFileUrl } from "@/config/env";
@@ -17,8 +18,6 @@ import Seo from "@/components/share/seo";
 const PHONE = /^(0|\+84)\d{9,10}$/;
 const IMAGE_MAX = 2 * 1024 * 1024;
 const MAX_CVS = 10;
-
-const ok = (res: { statusCode?: number | string } | undefined) => Number(res?.statusCode) >= 200 && Number(res?.statusCode) < 300;
 
 interface IProfileForm {
   name: string;
@@ -33,8 +32,12 @@ interface IProfileForm {
   education?: string;
 }
 
-/** Thông tin cá nhân + kỹ năng + kho CV (GET/PATCH /users/profile) */
-const InfoForm = () => {
+/**
+ * Thông tin cá nhân + kỹ năng + kho CV.
+ * Backend mới: GET/PATCH /users/profile (đủ trường).
+ * Backend cũ: chỉ sửa được họ tên, tuổi, địa chỉ (PATCH /users/:id) => form tự rút gọn.
+ */
+const InfoForm = ({ v2 }: { v2: boolean }) => {
   const user = useAppSelector((s) => s.account.user);
   const dispatch = useAppDispatch();
   const { message } = App.useApp();
@@ -43,7 +46,7 @@ const InfoForm = () => {
   const [cvs, setCvs] = useState<ICvItem[]>([]);
   const [avatar, setAvatar] = useState<string>("");
   const [dirtyFiles, setDirtyFiles] = useState(false);
-  const { data: profile, isPending, isError, error, refetch } = useQuery(profileQuery());
+  const { data: profile, isPending, isError, error, refetch } = useQuery(profileQuery(user._id));
 
   useEffect(() => {
     if (!profile) return;
@@ -66,6 +69,16 @@ const InfoForm = () => {
 
   const save = async (v: IProfileForm) => {
     setSaving(true);
+    if (!v2) {
+      const res = await callUpdateUserBasic(user._id, { name: v.name.trim(), age: v.age ?? undefined, address: v.address?.trim() ?? "" });
+      setSaving(false);
+      if (ok(res)) {
+        message.success("Đã cập nhật hồ sơ");
+        void queryClient.invalidateQueries({ queryKey: ["me", "profile"] });
+        dispatch(setUserLoginInfo({ ...user, name: v.name.trim(), age: v.age ?? user.age, address: v.address?.trim() ?? user.address }));
+      } else message.error(getErrorMessage(res, "Cập nhật hồ sơ thất bại"));
+      return;
+    }
     // chỉ gửi đúng các trường BE cho phép (UpdateProfileDto)
     const payload: Partial<Record<keyof IUserProfile, unknown>> = {
       name: v.name.trim(),
@@ -84,7 +97,7 @@ const InfoForm = () => {
     setSaving(false);
     if (ok(res) && res.data) {
       message.success("Đã cập nhật hồ sơ");
-      queryClient.setQueryData(profileQuery().queryKey, res.data);
+      queryClient.setQueryData(profileQuery(user._id).queryKey, res.data);
       dispatch(setUserLoginInfo({ ...user, name: res.data.name, age: res.data.age ?? user.age, address: res.data.address ?? user.address, avatar: res.data.avatar ?? "" }));
     } else message.error(getErrorMessage(res, "Cập nhật hồ sơ thất bại"));
   };
@@ -106,6 +119,8 @@ const InfoForm = () => {
 
   return (
     <Form form={form} layout="vertical" onFinish={save} className="profile-form" scrollToFirstError requiredMark="optional">
+      {!v2 && <Alert type="info" showIcon message="Hệ thống hiện chỉ lưu được họ tên, tuổi và địa chỉ. Kỹ năng, kinh nghiệm và kho CV sẽ có khi máy chủ được nâng cấp." style={{ marginBottom: 16 }} />}
+      {v2 && (
       <div className="profile-avatar">
         <Avatar size={72} src={backendFileUrl("avatar", avatar) || undefined} icon={<UserOutlined />} />
         <Upload
@@ -137,6 +152,7 @@ const InfoForm = () => {
           <Button icon={<UploadOutlined />}>Đổi ảnh đại diện</Button>
         </Upload>
       </div>
+      )}
 
       <div className="form-grid">
         <Form.Item label="Họ và tên" name="name" rules={[{ required: true, whitespace: true, message: "Vui lòng nhập họ và tên" }, { max: 100, message: "Tối đa 100 ký tự" }]}>
@@ -145,35 +161,61 @@ const InfoForm = () => {
         <Form.Item label="Email" name="email" tooltip="Email đăng nhập, không đổi được">
           <Input disabled />
         </Form.Item>
-        <Form.Item label="Số điện thoại" name="phone" rules={[{ pattern: PHONE, message: "Số điện thoại không hợp lệ (VD: 0912345678)" }]}>
-          <Input autoComplete="tel" inputMode="tel" maxLength={13} />
-        </Form.Item>
+        {v2 && (
+          <Form.Item label="Số điện thoại" name="phone" rules={[{ pattern: PHONE, message: "Số điện thoại không hợp lệ (VD: 0912345678)" }]}>
+            <Input autoComplete="tel" inputMode="tel" maxLength={13} />
+          </Form.Item>
+        )}
         <Form.Item label="Tuổi" name="age" rules={[{ type: "number", min: 15, max: 80, message: "Tuổi từ 15 đến 80" }]}>
           <InputNumber style={{ width: "100%" }} inputMode="numeric" precision={0} />
         </Form.Item>
-        <Form.Item label="Giới tính" name="gender">
-          <Select
-            allowClear
-            options={[
-              { value: "MALE", label: "Nam" },
-              { value: "FEMALE", label: "Nữ" },
-              { value: "OTHER", label: "Khác" },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item label="Mức lương mong muốn (VND/tháng)" name="expectedSalary" rules={[{ type: "number", min: 0, message: "Không được âm" }]}>
-          <InputNumber<number>
-            style={{ width: "100%" }}
-            step={1_000_000}
-            inputMode="numeric"
-            formatter={(v) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}
-            parser={(v) => Number((v ?? "").replace(/\D/g, ""))}
-          />
-        </Form.Item>
+        {v2 && (
+          <Form.Item label="Giới tính" name="gender">
+            <Select
+              allowClear
+              options={[
+                { value: "MALE", label: "Nam" },
+                { value: "FEMALE", label: "Nữ" },
+                { value: "OTHER", label: "Khác" },
+              ]}
+            />
+          </Form.Item>
+        )}
+        {v2 && (
+          <Form.Item label="Mức lương mong muốn (VND/tháng)" name="expectedSalary" rules={[{ type: "number", min: 0, message: "Không được âm" }]}>
+            <InputNumber<number>
+              style={{ width: "100%" }}
+              step={1_000_000}
+              inputMode="numeric"
+              formatter={(v) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}
+              parser={(v) => Number((v ?? "").replace(/\D/g, ""))}
+            />
+          </Form.Item>
+        )}
       </div>
       <Form.Item label="Địa chỉ" name="address" rules={[{ max: 300, message: "Tối đa 300 ký tự" }]}>
         <Input autoComplete="street-address" />
       </Form.Item>
+      {v2 && <ProfileExtras cvs={cvs} setCvs={setCvs} markDirty={() => setDirtyFiles(true)} />}
+      {dirtyFiles && <Alert type="warning" showIcon message='Bạn vừa đổi ảnh / CV. Bấm "Lưu hồ sơ" để lưu lại.' style={{ marginBottom: 12 }} />}
+      <Button type="primary" htmlType="submit" size="large" loading={saving}>
+        Lưu hồ sơ
+      </Button>
+    </Form>
+  );
+};
+
+interface IExtrasProps {
+  cvs: ICvItem[];
+  setCvs: React.Dispatch<React.SetStateAction<ICvItem[]>>;
+  markDirty: () => void;
+}
+
+/** Phần hồ sơ chỉ backend mới lưu được: kỹ năng, kinh nghiệm, học vấn, kho CV */
+const ProfileExtras = ({ cvs, setCvs, markDirty }: IExtrasProps) => {
+  const { message } = App.useApp();
+  return (
+    <>
       <Form.Item label="Kỹ năng" name="skills" rules={[{ type: "array", max: 50, message: "Tối đa 50 kỹ năng" }]}>
         <Select mode="tags" options={SKILLS} placeholder="Chọn hoặc nhập kỹ năng rồi Enter" tokenSeparators={[","]} maxTagTextLength={50} />
       </Form.Item>
@@ -204,7 +246,7 @@ const InfoForm = () => {
                   aria-label={`Xóa ${cv.name}`}
                   onClick={() => {
                     setCvs((l) => l.filter((x) => x.url !== cv.url));
-                    setDirtyFiles(true);
+                    markDirty();
                   }}
                 />,
               ]}
@@ -230,7 +272,7 @@ const InfoForm = () => {
             if (res?.data?.fileName) {
               const fileName = res.data.fileName;
               setCvs((l) => [...l, { name: (file as File).name.slice(0, 200), url: fileName }]);
-              setDirtyFiles(true);
+              markDirty();
               onSuccess?.("ok");
             } else {
               message.error(getErrorMessage(res, "Tải CV thất bại"));
@@ -243,11 +285,7 @@ const InfoForm = () => {
           </Button>
         </Upload>
       </Form.Item>
-      {dirtyFiles && <Alert type="warning" showIcon message='Bạn vừa đổi ảnh / CV. Bấm "Lưu hồ sơ" để lưu lại.' style={{ marginBottom: 12 }} />}
-      <Button type="primary" htmlType="submit" size="large" loading={saving}>
-        Lưu hồ sơ
-      </Button>
-    </Form>
+    </>
   );
 };
 
@@ -345,24 +383,33 @@ const PasswordForm = () => {
   );
 };
 
-const ProfilePage = () => (
-  <div className="site-container">
-    <Seo title="Hồ sơ của tôi" noindex />
-    <div className="page-head">
-      <h1>Hồ sơ của tôi</h1>
-      <p>Hồ sơ đầy đủ giúp nhà tuyển dụng đánh giá bạn nhanh hơn.</p>
+const ProfilePage = () => {
+  const caps = useBackendCaps();
+  const v2 = caps?.v2 === true;
+  return (
+    <div className="site-container">
+      <Seo title="Hồ sơ của tôi" noindex />
+      <div className="page-head">
+        <h1>Hồ sơ của tôi</h1>
+        <p>Hồ sơ đầy đủ giúp nhà tuyển dụng đánh giá bạn nhanh hơn.</p>
+      </div>
+      <div className="card">
+        {!caps ? (
+          <Skeleton active paragraph={{ rows: 8 }} />
+        ) : (
+          <Tabs
+            destroyInactiveTabPane
+            items={[
+              { key: "info", label: v2 ? "Thông tin & CV" : "Thông tin", children: <InfoForm v2={v2} /> },
+              // nhận việc qua email cần API của backend mới
+              ...(v2 ? [{ key: "alert", label: "Nhận việc qua email", children: <JobAlertForm /> }] : []),
+              { key: "password", label: "Đổi mật khẩu", children: <PasswordForm /> },
+            ]}
+          />
+        )}
+      </div>
     </div>
-    <div className="card">
-      <Tabs
-        destroyInactiveTabPane
-        items={[
-          { key: "info", label: "Thông tin & CV", children: <InfoForm /> },
-          { key: "alert", label: "Nhận việc qua email", children: <JobAlertForm /> },
-          { key: "password", label: "Đổi mật khẩu", children: <PasswordForm /> },
-        ]}
-      />
-    </div>
-  </div>
-);
+  );
+};
 
 export default ProfilePage;

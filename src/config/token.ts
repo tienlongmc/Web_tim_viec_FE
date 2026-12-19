@@ -1,24 +1,104 @@
 /**
- * Access token chỉ giữ trong bộ nhớ (RAM), KHÔNG lưu localStorage/cookie JS.
- * refresh_token do backend đặt trong cookie httpOnly; tải lại trang => gọi /auth/refresh.
+ * Access token.
+ *
+ * Mặc định chỉ giữ trong bộ nhớ (RAM): tải lại trang thì gọi /auth/refresh bằng cookie httpOnly.
+ *
+ * Chế độ "lưu tạm" (persist) chỉ bật khi KHÔNG thể làm mới phiên bằng cookie:
+ *   - backend bản cũ (chưa có luồng cookie chuẩn), hoặc
+ *   - trình duyệt chặn cookie của tên miền khác (frontend và backend khác tên miền gốc).
+ * Khi đó token được lưu thêm ở localStorage (đúng như bản frontend cũ) để tải lại trang không mất phiên.
+ * Backend mới + cookie hoạt động => không lưu gì ngoài RAM.
  */
+const STORAGE_KEY = "access_token";
+
 let accessToken: string | null = null;
+let persist = false;
+
+const storage = (): Storage | null => {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null; // trình duyệt chặn storage
+  }
+};
+
+const writeStored = (token: string | null) => {
+  try {
+    if (token) storage()?.setItem(STORAGE_KEY, token);
+    else storage()?.removeItem(STORAGE_KEY);
+  } catch {
+    /* hết dung lượng / bị chặn: bỏ qua */
+  }
+};
+
+/** Đọc phần payload của JWT (không kiểm tra chữ ký - chỉ để xem hạn dùng) */
+const decodePayload = (token: string): { exp?: number } | null => {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=")));
+  } catch {
+    return null;
+  }
+};
+
+/** Token sai định dạng hoặc đã hết hạn (trừ hao 30 giây) */
+export const isJwtExpired = (token: string, skewSeconds = 30): boolean => {
+  const payload = decodePayload(token);
+  if (!payload) return true;
+  if (typeof payload.exp !== "number") return false;
+  return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+};
 
 export const getAccessToken = () => accessToken;
 
 export const setAccessToken = (token: string | null | undefined) => {
   accessToken = token || null;
+  if (persist) writeStored(accessToken);
 };
 
+/** Bật / tắt lưu tạm token. Tắt => xóa bản lưu cũ. */
+export const setTokenPersistence = (on: boolean) => {
+  persist = on;
+  writeStored(on ? accessToken : null);
+};
+
+export const isTokenPersisted = () => persist;
+
+/** Token còn hạn đã lưu từ lần trước (chế độ lưu tạm), không có thì null */
+export const readStoredToken = (): string | null => {
+  try {
+    const token = storage()?.getItem(STORAGE_KEY) ?? null;
+    if (token && !isJwtExpired(token)) return token;
+    if (token) storage()?.removeItem(STORAGE_KEY);
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/** Đăng xuất / hết phiên: xóa token ở mọi nơi */
 export const clearAccessToken = () => {
   accessToken = null;
+  persist = false;
+  writeStored(null);
 };
 
-/** Dọn token cũ từ các bản trước (từng lưu localStorage) */
-export const purgeLegacyToken = () => {
+/**
+ * Backend bản cũ trả token đăng nhập Google qua URL (?token=...).
+ * Luôn gỡ tham số này khỏi thanh địa chỉ + lịch sử ngay; trả về giá trị để nơi gọi quyết định có dùng không.
+ */
+export const takeUrlToken = (): string | null => {
+  if (typeof window === "undefined") return null;
   try {
-    window.localStorage.removeItem("access_token");
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get("token");
+    if (token === null) return null;
+    url.searchParams.delete("token");
+    window.history.replaceState(window.history.state, document.title, url.pathname + url.search + url.hash);
+    return token || null;
   } catch {
-    /* trình duyệt chặn storage: bỏ qua */
+    return null;
   }
 };

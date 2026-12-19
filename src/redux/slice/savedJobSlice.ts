@@ -1,30 +1,16 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { callFetchSavedJobIds, callFetchSavedJobs, callSaveJob, callUnsaveJob } from "@/config/api";
-import { getErrorMessage } from "@/config/axios-customize";
-import type { IJob } from "@/types/backend";
+import { fetchSavedJobIds, toggleSavedJob as toggleSaved } from "@/config/saved-jobs";
 
-/**
- * Danh sách id việc đã lưu của tài khoản đang đăng nhập (để tô nút trái tim ở mọi thẻ việc).
- * GET /users/saved-jobs/ids; dự phòng lấy từ trang đầu của GET /users/saved-jobs.
- */
-export const loadSavedJobIds = createAsyncThunk("savedJobs/loadIds", async () => {
-  const res = await callFetchSavedJobIds();
-  if (Array.isArray(res?.data)) return res.data.map(String);
-  const list = await callFetchSavedJobs(1, 100);
-  return (list?.data?.result ?? []).map((j: IJob) => String(j._id)).filter(Boolean);
-});
+/** Danh sách id việc đã lưu của tài khoản đang đăng nhập (để tô nút trái tim ở mọi thẻ việc) */
+export const loadSavedJobIds = createAsyncThunk("savedJobs/loadIds", (userId: string) => fetchSavedJobIds(userId));
 
 /** Lưu / bỏ lưu. Lỗi trả về dạng message để UI hiển thị. */
 export const toggleSavedJob = createAsyncThunk(
   "savedJobs/toggle",
-  async ({ jobId, saved }: { jobId: string; saved: boolean }, { rejectWithValue }) => {
-    const res = saved ? await callUnsaveJob(jobId) : await callSaveJob(jobId);
-    const code = Number(res?.statusCode);
-    // 409 = đã lưu từ trước (coi như thành công)
-    if (!(code >= 200 && code < 300) && !(code === 409 && !saved)) {
-      return rejectWithValue(getErrorMessage(res, "Không lưu được việc làm, vui lòng thử lại."));
-    }
-    return { id: jobId, saved: !saved };
+  async ({ userId, jobId, saved }: { userId: string; jobId: string; saved: boolean }, { rejectWithValue }) => {
+    const res = await toggleSaved(userId, jobId, saved);
+    if (!res.ok) return rejectWithValue(res.message);
+    return { id: jobId, saved: res.saved };
   }
 );
 

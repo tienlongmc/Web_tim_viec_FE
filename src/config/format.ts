@@ -53,3 +53,6 @@ export const idFromSlug = (slug?: string | null) => {
 
 export const stripHtml = (html?: string) =>
   (html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+
+/** Dùng cho Form.Item normalize: bỏ khoảng trắng đầu / cuối (email dán vào hay dính dấu cách) */
+export const trimValue = (v: unknown) => (typeof v === "string" ? v.trim() : v);

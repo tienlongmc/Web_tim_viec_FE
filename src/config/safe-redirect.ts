@@ -26,9 +26,3 @@ export const safeRedirect = (target: string | null | undefined, fallback = "/"):
   }
   return value;
 };
-
-/** Đường dẫn hiện tại để gắn vào ?callback= khi bắt đăng nhập */
-export const currentPath = () =>
-  typeof window === "undefined"
-    ? "/"
-    : window.location.pathname + window.location.search + window.location.hash;

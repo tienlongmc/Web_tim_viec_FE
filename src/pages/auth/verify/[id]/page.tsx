@@ -3,7 +3,9 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { App, Button, Form, Input } from "antd";
 import { callCheckCode, callResendActivation } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
+import { useIsV2 } from "@/config/backend";
 import Seo from "@/components/share/seo";
+import { trimValue } from "@/config/format";
 import AuthCard from "@/components/auth/auth-card";
 
 /** Kích hoạt tài khoản bằng mã 6 số gửi qua email; có thể yêu cầu gửi lại mã */
@@ -15,6 +17,7 @@ const VerifyPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [resend, setResend] = useState(false);
   const [resending, setResending] = useState(false);
+  const isV2 = useIsV2();
 
   if (!id || !/^[a-f0-9]{24}$/i.test(id)) return <Navigate to="/register" replace />;
 
@@ -63,9 +66,10 @@ const VerifyPage = () => {
           Kích hoạt
         </Button>
       </Form>
-      {resend ? (
+      {/* gửi lại mã cần API của backend mới */}
+      {!isV2 ? null : resend ? (
         <Form layout="vertical" onFinish={onResend} requiredMark={false} style={{ marginTop: 16 }}>
-          <Form.Item label="Email đã đăng ký" name="email" rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
+          <Form.Item label="Email đã đăng ký" name="email" normalize={trimValue} rules={[{ required: true, message: "Vui lòng nhập email" }, { type: "email", message: "Email không hợp lệ" }]}>
             <Input size="large" autoComplete="email" inputMode="email" />
           </Form.Item>
           <Button htmlType="submit" block loading={resending}>

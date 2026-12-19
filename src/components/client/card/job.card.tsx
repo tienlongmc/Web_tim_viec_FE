@@ -15,7 +15,7 @@ interface IProps {
 
 /** Khối việc làm trên trang chủ (mới nhất / lương cao) */
 const JobCard = ({ title = "Việc làm mới nhất", sort = "-updatedAt", pageSize = 12, moreLink = "/viec-lam", revealOnScroll = false }: IProps) => {
-  const { data, isPending, isError, error, refetch } = useQuery(jobListQuery(`current=1&pageSize=${pageSize}&sort=${sort}`));
+  const { data, isPending, isError, error, refetch } = useQuery(jobListQuery({ page: 1, pageSize, sort }));
   const jobs = data?.result ?? [];
 
   return (

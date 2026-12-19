@@ -45,8 +45,9 @@ export const callLogin = (username: string, password: string) => {
   });
 };
 
-export const callFetchAccount = () => {
-  return http.get<IBackendRes<IGetAccount>>("/api/v1/auth/account");
+/** silent: 401 thì không báo "hết phiên" (dùng khi khôi phục phiên lúc mở app) */
+export const callFetchAccount = (silent = false) => {
+  return http.get<IBackendRes<IGetAccount>>("/api/v1/auth/account", { silentAuth: silent });
 };
 
 export const callRefreshToken = () => {
@@ -139,6 +140,10 @@ export const callFetchUser = (query: string) => {
 };
 export const callFetchUserById = (id: string) => {
   return http.get<IBackendRes<IUser>>(`/api/v1/users/${id}`);
+};
+/** Backend cũ: người dùng tự sửa hồ sơ qua PATCH /users/:id, chỉ nhận name, age, address */
+export const callUpdateUserBasic = (id: string, data: { name: string; age?: number; address?: string }) => {
+  return http.patch<IBackendRes<IUser>>(`/api/v1/users/${id}`, data);
 };
 export const callUpdateUserConnected = (
   userId: string,
