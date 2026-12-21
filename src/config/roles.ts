@@ -18,3 +18,18 @@ export const getAppRole = (role?: { _id?: string; name?: string } | null): AppRo
 /** Có được vào khu /admin không (admin hoặc nhà tuyển dụng) */
 export const canAccessAdmin = (role?: { _id?: string; name?: string } | null) =>
   getAppRole(role) !== "candidate";
+
+/**
+ * Người dùng có được sửa / xoá dữ liệu thuộc công ty `companyId` không.
+ * Quản trị: mọi công ty. Nhà tuyển dụng: chỉ công ty của chính mình. Ứng viên: không.
+ * (Chỉ để ẩn nút trên giao diện; backend vẫn kiểm tra lại.)
+ */
+export const canManageCompany = (
+  user: { role?: { _id?: string; name?: string } | null; company?: { _id?: string } | null },
+  companyId?: string | null
+): boolean => {
+  const role = getAppRole(user.role);
+  if (role === "admin") return true;
+  if (role !== "employer") return false;
+  return !!companyId && !!user.company?._id && user.company._id === companyId;
+};

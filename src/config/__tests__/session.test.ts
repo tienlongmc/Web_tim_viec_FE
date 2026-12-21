@@ -121,6 +121,7 @@ describe("establishSession (ngay sau khi đăng nhập)", () => {
 
 describe("restoreSession (khi mở app)", () => {
   it("backend mới: làm mới bằng cookie, không lưu token", async () => {
+    setSessionHint("1");
     caps.mockResolvedValue({ v2: true });
     refresh.mockImplementation(async () => {
       setAccessToken("tu-cookie");
@@ -203,20 +204,49 @@ describe("restoreSession (khi mở app)", () => {
     expect(refresh).toHaveBeenCalledTimes(3);
   });
 
-  it("không có phiên nào: trả false", async () => {
+  it("khách chưa từng đăng nhập: không gọi refresh (không có lỗi 400 trong console)", async () => {
     caps.mockResolvedValue({ v2: true });
     refresh.mockResolvedValue(null);
     expect(await restoreSession()).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("khách quay lại (đã biết không có phiên): không gọi refresh nữa", async () => {
+  it("đã đăng xuất (dấu hiệu = 0): không gọi refresh", async () => {
+    setSessionHint("0");
+    caps.mockResolvedValue({ v2: true });
+    expect(await restoreSession()).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("đã đăng nhập rồi tải lại trang: vẫn khôi phục phiên bằng cookie", async () => {
+    caps.mockResolvedValue({ v2: true });
+    refresh.mockImplementation(async () => {
+      setAccessToken("token-dang-nhap");
+      return { access_token: "token-dang-nhap" };
+    });
+    await establishSession("token-dang-nhap"); // đăng nhập => dấu hiệu "1"
+    refresh.mockClear();
+
+    // Tải lại trang: RAM mất token, chỉ còn cookie + dấu hiệu
+    setAccessToken(null);
+    refresh.mockImplementation(async () => {
+      setAccessToken("tu-cookie");
+      return { access_token: "tu-cookie" };
+    });
+    expect(await restoreSession()).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(getAccessToken()).toBe("tu-cookie");
+  });
+
+  it("cookie hết hạn sau khi đã đăng nhập: thử 1 lần rồi ghi dấu hết phiên, lần sau không gọi nữa", async () => {
+    setSessionHint("1");
     caps.mockResolvedValue({ v2: true });
     refresh.mockResolvedValue(null);
-    expect(await restoreSession()).toBe(false); // lần đầu: thử 1 lần
+    expect(await restoreSession()).toBe(false);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(getSessionHint()).toBe("0");
 
-    expect(await restoreSession()).toBe(false); // các lần sau: bỏ qua
+    expect(await restoreSession()).toBe(false);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 

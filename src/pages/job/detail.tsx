@@ -192,7 +192,7 @@ const ClientJobDetailPage = () => {
               <div className="chip-list" style={{ marginTop: 0 }}>
                 {job.skills.map((s) => (
                   <Link key={s} to={`/viec-lam?skills=${encodeURIComponent(s)}`}>
-                    <Tag color="green">{labelOf(SKILLS, s)}</Tag>
+                    <Tag className="brand-tag">{labelOf(SKILLS, s)}</Tag>
                   </Link>
                 ))}
               </div>

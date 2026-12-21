@@ -319,7 +319,7 @@ Các biến còn lại xem báo cáo go-live của backend.
 
 **8. Thương hiệu**
 
-Thay `public/logo.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`, `public/og-image.png` (ảnh chia sẻ, 1200 x 630).
+Tên web và màu chủ đạo: sửa một chỗ ở `src/config/brand-defaults.ts` (logo ô vuông `logo.svg` tự sinh theo màu). Thay `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`, `public/og-image.png` (ảnh chia sẻ, 1200 x 630).
 
 **9. Tài khoản mặc định**
 

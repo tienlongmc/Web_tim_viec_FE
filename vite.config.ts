@@ -4,12 +4,12 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import dns from "dns";
 import { visualizer } from "rollup-plugin-visualizer";
+import { BRAND_DEFAULTS, brandCssVars, brandLogoSvg, brandPalette } from "./src/config/brand-defaults";
 
 // chạy trên "localhost" thay vì 127.0.0.1
 dns.setDefaultResultOrder("verbatim");
 
 const DEFAULT_PORT = 3000;
-const BRAND_DEFAULTS = { name: "ViecLamNhanh", tagline: "Tìm việc làm nhanh, đúng người, đúng việc" };
 
 const toPort = (value: string | undefined) => {
   const port = Number.parseInt(value ?? "", 10);
@@ -40,10 +40,13 @@ const checkEnv = (env: Record<string, string>) => {
  * - Điền tên thương hiệu vào index.html (title, Open Graph) từ biến môi trường
  * - Bản build: thêm Content-Security-Policy (chặn script lạ, chỉ cho gọi API tới backend đã cấu hình)
  * - Sinh manifest.webmanifest (cài web lên màn hình chính điện thoại)
+ * - Màu chủ đạo: chèn biến CSS (--brand...) vào <head>, sinh logo.svg (favicon + logo ô vuông) theo màu đó
  */
 const siteHtml = (env: Record<string, string>): Plugin => {
   const name = env.VITE_APP_NAME?.trim() || BRAND_DEFAULTS.name;
   const tagline = env.VITE_APP_TAGLINE?.trim() || BRAND_DEFAULTS.tagline;
+  const colors = brandPalette(env.VITE_APP_PRIMARY_COLOR);
+  const logoSvg = brandLogoSvg(colors.primary);
   const siteUrl = (env.VITE_FRONTEND_URL ?? "").trim().replace(/\/+$/, "");
   const backend = originOf((env.VITE_BACKEND_URL ?? "").trim());
   const hasStream = !!env.VITE_STREAM_KEY?.trim();
@@ -58,7 +61,7 @@ const siteHtml = (env: Record<string, string>): Plugin => {
     scope: "/",
     display: "standalone",
     background_color: "#f4f5f5",
-    theme_color: "#00b14f",
+    theme_color: colors.primary,
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -94,10 +97,14 @@ const siteHtml = (env: Record<string, string>): Plugin => {
         const out = html
           .replace(/%APP_NAME%/g, escapeHtml(name))
           .replace(/%APP_TAGLINE%/g, escapeHtml(tagline))
-          .replace(/%APP_URL%/g, escapeHtml(siteUrl));
-        const tags = [];
-        if (isBuild) tags.push({ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: csp }, injectTo: "head-prepend" as const });
-        if (backend) tags.push({ tag: "link", attrs: { rel: "preconnect", href: backend, crossorigin: "use-credentials" }, injectTo: "head" as const });
+          .replace(/%APP_URL%/g, escapeHtml(siteUrl))
+          .replace(/%APP_PRIMARY%/g, colors.primary);
+        const tags: { tag: string; attrs?: Record<string, string>; children?: string; injectTo: "head" | "head-prepend" }[] = [
+          // Biến màu thương hiệu: có ngay từ khung chờ đầu tiên, trước khi JS tải
+          { tag: "style", children: brandCssVars(colors), injectTo: "head-prepend" },
+        ];
+        if (isBuild) tags.push({ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: csp }, injectTo: "head-prepend" });
+        if (backend) tags.push({ tag: "link", attrs: { rel: "preconnect", href: backend, crossorigin: "use-credentials" }, injectTo: "head" });
         return { html: out, tags };
       },
     },
@@ -106,9 +113,14 @@ const siteHtml = (env: Record<string, string>): Plugin => {
         res.setHeader("Content-Type", "application/manifest+json");
         res.end(manifest);
       });
+      server.middlewares.use("/logo.svg", (_req, res) => {
+        res.setHeader("Content-Type", "image/svg+xml");
+        res.end(logoSvg);
+      });
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: manifest });
+      this.emitFile({ type: "asset", fileName: "logo.svg", source: logoSvg });
     },
   };
 };

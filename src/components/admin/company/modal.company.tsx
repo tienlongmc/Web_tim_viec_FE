@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { callCreateCompany, callUpdateCompany, callUploadSingleFile } from "@/config/api";
 import { ICompany } from "@/types/backend";
 import { tempId } from "@/config/qs";
+import { stripHtml } from "@/config/format";
 import { backendFileUrl } from "@/config/env";
 import { useOpenSession } from "@/hooks/use-open-session";
 
@@ -59,6 +60,12 @@ const CompanyForm = (props: IProps) => {
 
         if (dataLogo.length === 0) {
             message.error('Vui lòng tải lên ảnh logo')
+            return;
+        }
+
+        // Backend bắt buộc có giới thiệu: báo ngay thay vì để máy chủ trả lỗi "Description không được để trống"
+        if (!stripHtml(value).trim()) {
+            message.error('Vui lòng nhập giới thiệu công ty')
             return;
         }
 
@@ -276,9 +283,9 @@ const CompanyForm = (props: IProps) => {
                             </Col>
 
                             <ProCard
-                                title="Giới thiệu công ty"
+                                title={<><span style={{ color: '#ff4d4f' }}>* </span>Giới thiệu công ty</>}
                                 // subTitle="mô tả công ty"
-                                headStyle={{ color: '#d81921' }}
+                                headStyle={{ color: 'var(--brand-dark)' }}
                                 style={{ marginBottom: 20 }}
                                 headerBordered
                                 size="small"

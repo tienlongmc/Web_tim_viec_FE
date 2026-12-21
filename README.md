@@ -50,10 +50,11 @@ npm run dev               # mở http://localhost:3000
 | `PORT` | Không | Cổng khi chạy `dev` / `preview`, mặc định 3000. |
 | `DEV_PROXY_TARGET` | Không | Chỉ dùng ở máy khi `VITE_BACKEND_URL=same-origin`: địa chỉ backend để chuyển tiếp `/api` và `/images`. |
 | `VITE_STREAM_KEY` | Không | Khoá công khai của Stream cho nhắn tin, gọi video. Bỏ trống thì tắt hai tính năng này. |
-| `VITE_APP_NAME` | Không | Tên thương hiệu. |
+| `VITE_APP_NAME` | Không | Tên thương hiệu. Mặc định đặt ở `src/config/brand-defaults.ts`. |
 | `VITE_APP_TAGLINE` | Không | Câu giới thiệu ngắn. |
 | `VITE_APP_CONTACT_EMAIL` | Không | Email liên hệ ở chân trang. |
 | `VITE_APP_LOGO` | Không | Đường dẫn logo. |
+| `VITE_APP_PRIMARY_COLOR` | Không | Màu chủ đạo (`#rrggbb`). Mặc định đặt ở `src/config/brand-defaults.ts`. |
 
 ## Đưa lên chạy thật
 

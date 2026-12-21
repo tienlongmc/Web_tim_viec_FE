@@ -15,6 +15,7 @@ import { containsValue } from "@/config/job-query";
 import { getCaps } from "@/config/backend";
 import Access from "@/components/share/access";
 import { ALL_PERMISSIONS } from "@/config/permissions";
+import { canManageCompany, getAppRole } from "@/config/roles";
 
 const CompanyPage = () => {
     const [openModal, setOpenModal] = useState<boolean>(false);
@@ -27,6 +28,9 @@ const CompanyPage = () => {
     const meta = useAppSelector(state => state.company.meta);
     const companies = useAppSelector(state => state.company.result);
     const dispatch = useAppDispatch();
+    const user = useAppSelector(state => state.account.user);
+    // Nhà tuyển dụng chỉ cần biết tên các công ty: không xem mã, địa chỉ, ngày tạo / cập nhật
+    const isEmployer = getAppRole(user.role) === "employer";
 
     const handleDeleteCompany = async (_id: string | undefined) => {
         if (_id) {
@@ -47,7 +51,7 @@ const CompanyPage = () => {
         tableRef?.current?.reload();
     }
 
-    const columns: ProColumns<ICompany>[] = [
+    const allColumns: ProColumns<ICompany>[] = [
         {
             title: 'STT',
             key: 'index',
@@ -110,11 +114,11 @@ const CompanyPage = () => {
             hideInSearch: true,
         },
         {
-
+            key: 'actions',
             title: 'Thao tác',
             hideInSearch: true,
             width: 50,
-            render: (_value, entity, _index, _action) => (
+            render: (_value, entity, _index, _action) => canManageCompany(user, entity._id) ? (
                 <Space>
                     <Access
                         permission={ALL_PERMISSIONS.COMPANIES.UPDATE}
@@ -139,6 +143,7 @@ const CompanyPage = () => {
                         hideChildren
                     >
                         <Popconfirm
+                            okButtonProps={{ danger: true, type: "default" }}
                             placement="leftTop"
                             title={"Xác nhận xóa công ty"}
                             description={"Bạn có chắc chắn muốn xóa công ty này?"}
@@ -157,15 +162,21 @@ const CompanyPage = () => {
                         </Popconfirm>
                     </Access>
                 </Space>
-            ),
+            ) : null,
 
         },
     ];
+
+    const EMPLOYER_COLUMNS = ["index", "name", "actions"];
+    const columns = isEmployer
+        ? allColumns.filter((c) => EMPLOYER_COLUMNS.includes(String(c.key ?? c.dataIndex)))
+        : allColumns;
 
     const buildQuery = (params: any, sort: any, filter: any) => {
         const clone = { ...params };
         const v2 = getCaps()?.v2 === true;
         if (clone.name) clone.name = containsValue(clone.name, v2);
+        if (isEmployer) delete clone.address;
         if (clone.address) clone.address = containsValue(clone.address, v2);
 
         let temp = stringifyQuery(clone);

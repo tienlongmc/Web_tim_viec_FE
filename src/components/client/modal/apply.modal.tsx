@@ -7,10 +7,11 @@ import { UploadOutlined } from "@ant-design/icons";
 import { useAppSelector } from "@/redux/hooks";
 import { callCreateResume, callUploadSingleFile } from "@/config/api";
 import { getErrorMessage } from "@/config/axios-customize";
+import { formatDate } from "@/config/format";
 import { myResumeHistoryQuery, profileQuery } from "@/config/queries";
 import { queryClient } from "@/config/query-client";
 import { Fx } from "@/motion";
-import type { ICvItem, IJob } from "@/types/backend";
+import type { ICvItem, IJob, IResume } from "@/types/backend";
 
 interface IProps {
   isModalOpen: boolean;
@@ -30,6 +31,14 @@ export const validateCvFile = (file: { name: string; size: number }): string | n
 };
 
 const UPLOAD = "__upload__";
+
+/** Tên dễ hiểu cho CV lấy từ một lần ứng tuyển trước: nói rõ đã gửi cho việc nào, ngày nào */
+export const pastCvLabel = (r: Pick<IResume, "jobId" | "createdAt">): string => {
+  const job = r.jobId && typeof r.jobId === "object" ? r.jobId.name?.trim() : "";
+  const date = formatDate(r.createdAt);
+  if (job) return `CV đã gửi khi ứng tuyển "${job}"${date ? ` (${date})` : ""}`;
+  return date ? `CV đã gửi ngày ${date}` : "CV đã gửi ở lần ứng tuyển trước";
+};
 
 /** Ứng tuyển: chọn CV đã có (trong hồ sơ / lần nộp trước) hoặc tải CV mới */
 const ApplyModal = ({ isModalOpen, setIsModalOpen, jobDetail }: IProps) => {
@@ -53,8 +62,8 @@ const ApplyModal = ({ isModalOpen, setIsModalOpen, jobDetail }: IProps) => {
   /** CV trong hồ sơ + CV đã dùng ở các lần nộp trước (bỏ trùng) */
   const cvs = useMemo(() => {
     const list: ICvItem[] = [...(profile.data?.cvs ?? [])];
-    (history.data ?? []).forEach((r, i) => {
-      if (r.url && !list.some((c) => c.url === r.url)) list.push({ name: `CV đã nộp ${i + 1}`, url: r.url });
+    (history.data ?? []).forEach((r) => {
+      if (r.url && !list.some((c) => c.url === r.url)) list.push({ name: pastCvLabel(r), url: r.url });
     });
     return list.slice(0, 10);
   }, [profile.data, history.data]);
