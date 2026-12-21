@@ -3,6 +3,7 @@
 Giao diện web tìm việc làm: ứng viên tìm và ứng tuyển, nhà tuyển dụng đăng tin và xem hồ sơ, quản trị viên quản lý hệ thống.
 
 Backend là dự án riêng: [tienlongmc/Web_tim_viec_BE](https://github.com/tienlongmc/Web_tim_viec_BE).
+Nhánh `go-live/optimize` của backend có đủ tính năng; với nhánh `main` (bản cũ) frontend vẫn chạy, chỉ tự ẩn những phần backend chưa có.
 
 ## Tính năng chính
 
