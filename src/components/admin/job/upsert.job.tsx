@@ -61,9 +61,6 @@ const ViewUpsertJob = () => {
   const [form] = Form.useForm();
   const [dataUpdate, setDataUpdate] = useState<IJob | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [description, setDescription] = useState("");
-  const [requirements, setRequirements] = useState("");
-  const [benefits, setBenefits] = useState("");
   const [error, setError] = useState<string | null>(null);
   /** Logo công ty của nhà tuyển dụng (để thẻ việc làm hiển thị đúng logo) */
   const [ownLogo, setOwnLogo] = useState<string | undefined>();
@@ -87,11 +84,11 @@ const ViewUpsertJob = () => {
       const job = res?.data as IJob | undefined;
       if (job && typeof job === "object" && job._id) {
         setDataUpdate(job);
-        setDescription(job.description ?? "");
-        setRequirements(job.requirements ?? "");
-        setBenefits(job.benefits ?? "");
         form.setFieldsValue({
           ...job,
+          description: job.description ?? "",
+          requirements: job.requirements ?? "",
+          benefits: job.benefits ?? "",
           // tin cũ chỉ có 1 mức lương
           salaryMin: job.salaryMin ?? (job.salaryMax ? undefined : job.salary || undefined),
           startDate: job.startDate ? dayjs(job.startDate) : undefined,
@@ -113,6 +110,9 @@ const ViewUpsertJob = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFinish = async (values: any) => {
     setError(null);
+    const description: string = values.description ?? "";
+    const requirements: string = values.requirements ?? "";
+    const benefits: string = values.benefits ?? "";
     if (isEmptyHtml(description)) {
       setError("Vui lòng nhập mô tả công việc");
       return;
@@ -316,20 +316,25 @@ const ViewUpsertJob = () => {
             <ProFormSwitch label="Hiển thị tin" name="isActive" checkedChildren="Đang tuyển" unCheckedChildren="Tạm dừng" initialValue={true} />
           </Col>
           <Col span={24}>
-            <ProForm.Item label="Mô tả công việc" required>
-              <ReactQuill theme="snow" value={description} onChange={setDescription} />
+            {/*
+              Ô soạn thảo là field của form (name=...), KHÔNG phải state của cả trang: gõ phím chỉ vẽ lại đúng ô này.
+              Trước đây mỗi phím làm cả form vẽ lại, kéo theo các ô chọn đã mở (popup của rc-trigger / rc-portal
+              có effect chạy mỗi lần render) => cập nhật dây chuyền, React báo "Maximum update depth exceeded".
+            */}
+            <ProForm.Item label="Mô tả công việc" name="description" initialValue="" required>
+              <ReactQuill theme="snow" />
             </ProForm.Item>
           </Col>
           {v2 && (
             <>
               <Col span={24} md={12}>
-                <ProForm.Item label="Yêu cầu ứng viên">
-                  <ReactQuill theme="snow" value={requirements} onChange={setRequirements} />
+                <ProForm.Item label="Yêu cầu ứng viên" name="requirements" initialValue="">
+                  <ReactQuill theme="snow" />
                 </ProForm.Item>
               </Col>
               <Col span={24} md={12}>
-                <ProForm.Item label="Quyền lợi">
-                  <ReactQuill theme="snow" value={benefits} onChange={setBenefits} />
+                <ProForm.Item label="Quyền lợi" name="benefits" initialValue="">
+                  <ReactQuill theme="snow" />
                 </ProForm.Item>
               </Col>
             </>
