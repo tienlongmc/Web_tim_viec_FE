@@ -55,8 +55,9 @@ export const restoreSession = async (): Promise<boolean> => {
     return false;
   }
 
-  // Khách đã biết chắc là không có phiên: không gọi refresh (đỡ 1 request lỗi mỗi lần mở trang)
-  if (getSessionHint() === "0" && !stored) return false;
+  // Chỉ hỏi máy chủ khi trình duyệt này đã từng đăng nhập (dấu hiệu "1", ghi lúc đăng nhập / đăng nhập Google).
+  // Khách chưa từng đăng nhập hoặc đã đăng xuất: không gọi refresh (tránh 1 request lỗi 400 mỗi lần mở trang).
+  if (getSessionHint() !== "1" && !stored) return false;
 
   const refreshed = await refreshAccessToken();
   if (refreshed?.access_token) {

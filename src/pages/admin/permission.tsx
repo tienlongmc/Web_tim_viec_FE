@@ -145,6 +145,7 @@ const PermissionPage = () => {
                         hideChildren
                     >
                         <Popconfirm
+                            okButtonProps={{ danger: true, type: "default" }}
                             placement="leftTop"
                             title={"Xác nhận xóa quyền hạn"}
                             description={"Bạn có chắc chắn muốn xóa quyền hạn này?"}

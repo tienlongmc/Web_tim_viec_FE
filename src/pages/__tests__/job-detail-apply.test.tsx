@@ -111,7 +111,7 @@ describe("Ứng tuyển", () => {
     const dialog = await screen.findByRole("dialog");
     // CV trong hồ sơ được chọn sẵn; CV từng nộp cũng có trong danh sách
     expect(await within(dialog).findByRole("radio", { name: "CV chính 2026" })).toBeChecked();
-    expect(within(dialog).getByRole("radio", { name: "CV đã nộp 1" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: 'CV đã gửi khi ứng tuyển "Việc khác"' })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Nộp hồ sơ" }));
 

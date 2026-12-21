@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_TAGLINE?: string;
   readonly VITE_APP_CONTACT_EMAIL?: string;
   readonly VITE_APP_LOGO?: string;
+  /** Màu chủ đạo (#rrggbb), mặc định ở src/config/brand-defaults.ts */
+  readonly VITE_APP_PRIMARY_COLOR?: string;
 }
 
 interface ImportMeta {

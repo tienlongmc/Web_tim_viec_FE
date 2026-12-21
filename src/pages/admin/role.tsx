@@ -129,6 +129,7 @@ const RolePage = () => {
                         hideChildren
                     >
                         <Popconfirm
+                            okButtonProps={{ danger: true, type: "default" }}
                             placement="leftTop"
                             title={"Xác nhận xóa vai trò"}
                             description={"Bạn có chắc chắn muốn xóa vai trò này?"}

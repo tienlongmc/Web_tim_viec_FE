@@ -42,7 +42,7 @@ const FilterChips = ({ value, v2, onChange, onReset }: IProps) => {
         <Tag
           key={c.key}
           closable
-          color="green"
+          className="brand-tag"
           onClose={(e) => {
             e.preventDefault();
             c.remove();

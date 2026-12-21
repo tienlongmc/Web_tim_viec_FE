@@ -13,9 +13,8 @@ $mobile: 767px;
 $tablet: 991px;
 
 :root {
-  --brand: #00b14f;
-  --brand-dark: #00913f;
-  --brand-soft: #e8f8ef;
+  // --brand, --brand-dark, --brand-deep, --brand-soft, --brand-softer, --brand-rgb: do vite.config.ts chèn vào <head>
+  // từ MỘT màu chủ đạo (src/config/brand-defaults.ts). Không viết cứng mã màu thương hiệu ở đây.
   --text: #212f3f;
   --muted: #6b7280;
   --border: #e5e7eb;
@@ -533,7 +532,7 @@ a {
 
 // ---------- Hero / ô tìm kiếm ----------
 .hero {
-  background: linear-gradient(135deg, #0b3d2c, #00b14f);
+  background: linear-gradient(135deg, var(--brand-deep), var(--brand));
   color: #fff;
   padding: 44px 0;
   margin: -16px 0 24px;
@@ -825,7 +824,7 @@ a {
   @media (hover: hover) {
     &:hover {
       border-color: var(--brand);
-      box-shadow: 0 4px 16px rgba(0, 177, 79, 0.12);
+      box-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.12);
     }
   }
 
@@ -1167,7 +1166,7 @@ a {
   @media (hover: hover) {
     &:hover {
       border-color: var(--brand);
-      box-shadow: 0 4px 16px rgba(0, 177, 79, 0.12);
+      box-shadow: 0 4px 16px rgba(var(--brand-rgb), 0.12);
     }
   }
 
@@ -1473,4 +1472,15 @@ a {
   gap: 8px;
   font-weight: 800;
   color: var(--brand);
+}
+
+// Nhãn theo màu chủ đạo (kỹ năng, bộ lọc đang áp dụng)
+.ant-tag.brand-tag {
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  border-color: rgba(var(--brand-rgb), 0.35);
+
+  .ant-tag-close-icon {
+    color: var(--brand-dark);
+  }
 }

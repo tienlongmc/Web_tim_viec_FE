@@ -166,6 +166,7 @@ const JobPage = () => {
           </Access>
           <Access permission={ALL_PERMISSIONS.JOBS.DELETE} hideChildren>
             <Popconfirm
+                okButtonProps={{ danger: true, type: "default" }}
               placement="leftTop"
               title={"Xác nhận xóa tin"}
               description={"Bạn có chắc chắn muốn xóa tin tuyển dụng này?"}

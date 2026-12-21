@@ -131,6 +131,7 @@ const UserPage = () => {
                         hideChildren
                     >
                         <Popconfirm
+                            okButtonProps={{ danger: true, type: "default" }}
                             placement="leftTop"
                             title={"Xác nhận xóa người dùng"}
                             description={"Bạn có chắc chắn muốn xóa người dùng này?"}
