@@ -37,9 +37,9 @@ describe("ProtectedRoute", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(`/login?callback=${encodeURIComponent("/admin?tab=1")}`);
   });
 
-  it("ứng viên vào khu quản trị: báo không có quyền", () => {
+  it("ứng viên vào khu quản trị: báo không có quyền", async () => {
     renderAdmin("candidate");
-    expect(screen.getByText("Không có quyền truy cập")).toBeInTheDocument();
+    expect(await screen.findByText("Không có quyền truy cập", {}, { timeout: 10000 })).toBeInTheDocument();
     expect(screen.queryByText("NỘI DUNG QUẢN TRỊ")).not.toBeInTheDocument();
   });
 
@@ -48,12 +48,12 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("NỘI DUNG QUẢN TRỊ")).toBeInTheDocument();
   });
 
-  it("nhà tuyển dụng vào được, nhưng trang chỉ dành cho admin thì không", () => {
+  it("nhà tuyển dụng vào được, nhưng trang chỉ dành cho admin thì không", async () => {
     const { unmount } = renderAdmin("employer");
     expect(screen.getByText("NỘI DUNG QUẢN TRỊ")).toBeInTheDocument();
     unmount();
     renderAdmin("employer", ["admin"]);
-    expect(screen.getByText("Không có quyền truy cập")).toBeInTheDocument();
+    expect(await screen.findByText("Không có quyền truy cập", {}, { timeout: 10000 })).toBeInTheDocument();
   });
 
   it("roles rỗng = mọi tài khoản đã đăng nhập (trang hồ sơ, việc đã lưu)", () => {

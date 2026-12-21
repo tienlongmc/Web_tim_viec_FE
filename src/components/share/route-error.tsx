@@ -1,4 +1,5 @@
-import { Button, Result } from "antd";
+import { Button } from "antd";
+import Result from "./lazy-result";
 import { isRouteErrorResponse, useRouteError } from "react-router-dom";
 
 /** Lỗi khi render route: hiện thông báo thân thiện thay vì trang trắng */

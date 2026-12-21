@@ -6,7 +6,6 @@ import Loading from "components/share/loading";
 import RouteError from "components/share/route-error";
 import ProtectedRoute from "components/share/protected-route.ts";
 import LayoutClient from "components/client/layout.client";
-import HomePage from "pages/home";
 import { convertSlug } from "./config/utils";
 import { registerRoutes } from "./motion/preload";
 
@@ -48,6 +47,7 @@ const lazyPage = <T extends ComponentType<any>>(factory: () => Promise<{ default
 };
 
 // Trang công khai
+const HomePage = lazyPage(() => import("./pages/home"));
 const JobSearchPage = lazyPage(() => import("./pages/job"));
 const JobDetailPage = lazyPage(() => import("./pages/job/detail"));
 const CompanyListPage = lazyPage(() => import("./pages/company"));
@@ -99,7 +99,7 @@ const LegacyDetailRedirect = ({ base }: { base: "/viec-lam" | "/cong-ty" }) => {
  * LayoutClient để có hiệu ứng chuyển trang (xem motion/animated-routes.tsx).
  */
 export const clientRoutes: RouteObject[] = [
-  { index: true, element: <HomePage /> },
+  { index: true, element: page(<HomePage />), handle: pre(HomePage) },
   { path: "viec-lam", element: page(<JobSearchPage />), handle: pre(JobSearchPage) },
   { path: "viec-lam/:slug", element: page(<JobDetailPage />), handle: pre(JobDetailPage) },
   { path: "cong-ty", element: page(<CompanyListPage />), handle: pre(CompanyListPage) },
