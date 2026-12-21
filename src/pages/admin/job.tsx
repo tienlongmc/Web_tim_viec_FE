@@ -39,13 +39,11 @@ const JobPage = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.account.user);
-  // console.log("adjad",user)
   let companyId: any = null; // Lấy companyId từ user
   const userRole = user.role.name;
   if (userRole === "HR") {
     companyId = user?.company._id;
   }
-  // console.log("user: ",user);
   const handleDeleteJob = async (_id: string | undefined) => {
     if (_id) {
       const res = await callDeleteJob(_id);
@@ -242,7 +240,6 @@ const JobPage = () => {
             if (userRole == "HR") {
               queryParams["company._id"] = companyId;
             }
-            // console.log("Query Params:", queryParams);
             const query = buildQuery(queryParams, sort, filter);
             dispatch(fetchJob({ query })).then((result) => {
             });
