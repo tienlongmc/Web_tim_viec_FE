@@ -204,7 +204,7 @@ const RoleForm = (props: IProps) => {
                         <ProCard
                             title="Quyền hạn"
                             subTitle="Các quyền hạn được phép cho vai trò này"
-                            headStyle={{ color: '#d81921' }}
+                            headStyle={{ color: 'var(--brand-dark)' }}
                             style={{ marginBottom: 20 }}
                             headerBordered
                             size="small"

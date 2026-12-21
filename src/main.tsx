@@ -14,6 +14,15 @@ import { MQ, useMediaQuery } from "@/hooks/use-media-query";
 import App from "./App";
 import "styles/global.scss";
 
+// message / notification / Modal gọi kiểu tĩnh (antd.message.success...) cũng theo màu và ngôn ngữ của web
+ConfigProvider.config({
+  holderRender: (children) => (
+    <ConfigProvider locale={viVN} theme={THEME}>
+      {children}
+    </ConfigProvider>
+  ),
+});
+
 /** Thiết bị cảm ứng: nút / ô nhập cao hơn (40px) cho dễ chạm; máy dùng chuột giữ cỡ chuẩn */
 const Root = () => {
   const touch = useMediaQuery(MQ.touch);
