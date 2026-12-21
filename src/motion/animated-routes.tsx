@@ -2,7 +2,8 @@ import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { useLocation, useNavigationType, useRoutes } from "react-router-dom";
 import type { Location, RouteObject } from "react-router-dom";
-import { Button, Result } from "antd";
+import { Button } from "antd";
+import Result from "@/components/share/lazy-result";
 import { getEngine } from "./index";
 import { preloadPath } from "./preload";
 

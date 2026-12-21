@@ -1,5 +1,6 @@
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { IRole } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { ActionType, ProColumns } from '@ant-design/pro-components';
@@ -21,6 +22,7 @@ const RolePage = () => {
     const tableRef = useRef<ActionType>();
 
     const isFetching = useAppSelector(state => state.role.isFetching);
+    useLoadErrorNotice(useAppSelector((state) => state.role.error));
     const meta = useAppSelector(state => state.role.meta);
     const roles = useAppSelector(state => state.role.result);
     const dispatch = useAppDispatch();

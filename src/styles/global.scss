@@ -7,7 +7,7 @@
 // Hiệu ứng chuyển cảnh do GSAP điều khiển (src/motion); CSS ở đây chỉ lo trạng thái tĩnh
 // và vài chuyển động đơn giản không cần JS.
 // =============================================================================
-@import "./reset.scss";
+@use "./reset.scss";
 
 $mobile: 767px;
 $tablet: 991px;

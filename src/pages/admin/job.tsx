@@ -1,5 +1,6 @@
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { IJob } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
@@ -32,18 +33,17 @@ const JobPage = () => {
   const tableRef = useRef<ActionType>();
 
   const isFetching = useAppSelector((state) => state.job.isFetching);
+  useLoadErrorNotice(useAppSelector((state) => state.job.error));
   const meta = useAppSelector((state) => state.job.meta);
   const jobs = useAppSelector((state) => state.job.result);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.account.user);
-  // console.log("adjad",user)
   let companyId: any = null; // Lấy companyId từ user
   const userRole = user.role.name;
   if (userRole === "HR") {
     companyId = user?.company._id;
   }
-  // console.log("user: ",user);
   const handleDeleteJob = async (_id: string | undefined) => {
     if (_id) {
       const res = await callDeleteJob(_id);
@@ -240,7 +240,6 @@ const JobPage = () => {
             if (userRole == "HR") {
               queryParams["company._id"] = companyId;
             }
-            // console.log("Query Params:", queryParams);
             const query = buildQuery(queryParams, sort, filter);
             dispatch(fetchJob({ query })).then((result) => {
             });

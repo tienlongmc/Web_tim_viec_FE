@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, App, Breadcrumb, Col, Divider, Form, Row, Skeleton } from "antd";
+import type { FormInstance } from "antd";
 import {
   FooterToolbar,
   ProForm,
@@ -274,8 +275,8 @@ const ViewUpsertJob = () => {
                           fieldProps={money}
                           dependencies={["salaryMin"]}
                           rules={[
-                            ({ getFieldValue: g }) => ({
-                              validator: (_, v) =>
+                            ({ getFieldValue: g }: Pick<FormInstance, "getFieldValue">) => ({
+                              validator: (_: unknown, v?: number) =>
                                 !v || !g("salaryMin") || v >= g("salaryMin") ? Promise.resolve() : Promise.reject(new Error("Phải lớn hơn hoặc bằng lương từ")),
                             }),
                           ]}
@@ -302,8 +303,8 @@ const ViewUpsertJob = () => {
               dependencies={["startDate"]}
               rules={[
                 { required: true, message: "Chọn hạn nộp" },
-                ({ getFieldValue }) => ({
-                  validator: (_, v) =>
+                ({ getFieldValue }: Pick<FormInstance, "getFieldValue">) => ({
+                  validator: (_: unknown, v?: dayjs.ConfigType) =>
                     !v || !getFieldValue("startDate") || !dayjs(v).isBefore(dayjs(getFieldValue("startDate")))
                       ? Promise.resolve()
                       : Promise.reject(new Error("Hạn nộp phải sau ngày bắt đầu")),

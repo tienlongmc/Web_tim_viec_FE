@@ -1,5 +1,6 @@
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { IPermission } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { ActionType, ProColumns } from '@ant-design/pro-components';
@@ -25,6 +26,7 @@ const PermissionPage = () => {
     const tableRef = useRef<ActionType>();
 
     const isFetching = useAppSelector(state => state.permission.isFetching);
+    useLoadErrorNotice(useAppSelector((state) => state.permission.error));
     const meta = useAppSelector(state => state.permission.meta);
     const permissions = useAppSelector(state => state.permission.result);
     const dispatch = useAppDispatch();

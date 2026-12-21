@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -89,8 +89,8 @@ const siteHtml = (env: Record<string, string>): Plugin => {
       isBuild = command === "build";
     },
     transformIndexHtml: {
-      enforce: "pre",
-      transform(html) {
+      order: "pre",
+      handler(html) {
         const out = html
           .replace(/%APP_NAME%/g, escapeHtml(name))
           .replace(/%APP_TAGLINE%/g, escapeHtml(tagline))
