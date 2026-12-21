@@ -47,23 +47,23 @@
     "@testing-library/react": "^14.3.1",
     "@testing-library/user-event": "^14.5.2",
     "@types/lodash": "4.14.195",
-    "@types/node": "20.2.3",
+    "@types/node": "20.19.43",
     "@types/react": "18.0.28",
     "@types/react-dom": "18.0.11",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
-    "@vitejs/plugin-react-swc": "3.0.0",
+    "@vitejs/plugin-react-swc": "4.3.3",
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^4.6.2",
     "jsdom": "^22.1.0",
     "rollup-plugin-visualizer": "5.9.0",
-    "sass": "1.62.1",
+    "sass": "1.109.0",
     "typescript": "5.3.3",
-    "vite": "4.5.14",
-    "vitest": "^0.34.6"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "overrides": {
     "@ant-design/pro-layout": {

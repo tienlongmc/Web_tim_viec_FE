@@ -19,7 +19,7 @@ React 18, TypeScript, Vite, Ant Design, Redux Toolkit. Test bằng Vitest.
 
 ## Chạy ở máy
 
-Cần Node.js 20 trở lên.
+Cần Node.js 20.19 trở lên (nếu dùng Node 22 thì từ 22.12).
 
 ```bash
 npm ci                    # cài thư viện

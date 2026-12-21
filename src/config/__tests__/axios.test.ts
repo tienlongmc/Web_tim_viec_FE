@@ -1,6 +1,6 @@
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { AxiosError } from "axios";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import instance, { getErrorMessage, getLastRefreshStatus, http, REFRESH_URL, refreshAccessToken } from "../axios-customize";
 import { clearAccessToken, getAccessToken, setAccessToken } from "../token";
 
@@ -24,12 +24,12 @@ const useBackend = (handler: Handler) => {
 const urls = () => calls.map((c) => c.url);
 const auth = (c: InternalAxiosRequestConfig) => c.headers.Authorization as string | undefined;
 
-let expired: ReturnType<typeof vi.fn>;
+let expired: Mock<(e: Event) => void>;
 
 beforeEach(() => {
   calls.length = 0;
   clearAccessToken();
-  expired = vi.fn();
+  expired = vi.fn<(e: Event) => void>();
   window.addEventListener("auth:expired", expired);
 });
 
