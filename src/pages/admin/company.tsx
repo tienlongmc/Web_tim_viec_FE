@@ -1,6 +1,7 @@
 import ModalCompany from "@/components/admin/company/modal.company";
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { fetchCompany } from "@/redux/slice/companySlide";
 import { ICompany } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
@@ -22,6 +23,7 @@ const CompanyPage = () => {
     const tableRef = useRef<ActionType>();
 
     const isFetching = useAppSelector(state => state.company.isFetching);
+    useLoadErrorNotice(useAppSelector((state) => state.company.error));
     const meta = useAppSelector(state => state.company.meta);
     const companies = useAppSelector(state => state.company.result);
     const dispatch = useAppDispatch();

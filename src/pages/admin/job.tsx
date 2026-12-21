@@ -1,5 +1,6 @@
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { IJob } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import {
@@ -32,6 +33,7 @@ const JobPage = () => {
   const tableRef = useRef<ActionType>();
 
   const isFetching = useAppSelector((state) => state.job.isFetching);
+  useLoadErrorNotice(useAppSelector((state) => state.job.error));
   const meta = useAppSelector((state) => state.job.meta);
   const jobs = useAppSelector((state) => state.job.result);
   const dispatch = useAppDispatch();

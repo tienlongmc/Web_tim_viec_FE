@@ -1,5 +1,6 @@
 import DataTable from "@/components/client/data-table";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { fetchUser } from "@/redux/slice/userSlide";
 import { IUser } from "@/types/backend";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
@@ -24,6 +25,7 @@ const UserPage = () => {
     const tableRef = useRef<ActionType>();
 
     const isFetching = useAppSelector(state => state.user.isFetching);
+    useLoadErrorNotice(useAppSelector((state) => state.user.error));
     const meta = useAppSelector(state => state.user.meta);
     const users = useAppSelector(state => state.user.result);
     const dispatch = useAppDispatch();

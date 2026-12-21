@@ -9,6 +9,7 @@ import Access from "@/components/share/access";
 import { ALL_PERMISSIONS } from "@/config/permissions";
 import { getAppRole } from "@/config/roles";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useLoadErrorNotice } from "@/hooks/use-load-error-notice";
 import { fetchResume } from "@/redux/slice/resumeSlide";
 import { IResume } from "@/types/backend";
 
@@ -20,6 +21,7 @@ const ResumePage = () => {
   const tableRef = useRef<ActionType>();
   const dispatch = useAppDispatch();
   const isFetching = useAppSelector((state) => state.resume.isFetching);
+  useLoadErrorNotice(useAppSelector((state) => state.resume.error));
   const meta = useAppSelector((state) => state.resume.meta);
   const resumes = useAppSelector((state) => state.resume.result);
   const user = useAppSelector((state) => state.account.user);
