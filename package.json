@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "4.8.0",
-    "@ant-design/pro-components": "2.6.46",
+    "@ant-design/pro-components": "2.8.10",
     "@gsap/react": "2.1.2",
     "@reduxjs/toolkit": "1.9.3",
     "@stream-io/video-react-sdk": "^1.23.1",
@@ -37,7 +37,7 @@
     "react-helmet-async": "^2.0.5",
     "react-quill": "2.0.0",
     "react-redux": "8.0.5",
-    "react-router-dom": "6.30.6",
+    "react-router-dom": "7.18.8",
     "stream-chat": "^9.20.0",
     "stream-chat-react": "^13.7.0"
   },
@@ -63,6 +63,11 @@
     "vitest": "^0.34.6"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
+  },
+  "overrides": {
+    "@ant-design/pro-layout": {
+      "path-to-regexp": "8.4.2"
+    }
   }
 }

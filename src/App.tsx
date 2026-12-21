@@ -12,17 +12,7 @@ import { installLinkPreload, onLinkIntent, preloadPath } from "./motion/preload"
 import { routes } from "./routes";
 
 // Tạo router 1 lần (ngoài component) để không dựng lại mỗi lần render
-const router = createBrowserRouter(routes, {
-  // Bật sẵn các hành vi của React Router v7 không ảnh hưởng tới app (không dùng loader / action / fetcher)
-  // để việc nâng lên v7 sau này nhẹ nhàng. Chưa bật v7_startTransition: giữ nguyên cách cập nhật đã kiểm thử.
-  future: {
-    v7_relativeSplatPath: true,
-    v7_fetcherPersist: true,
-    v7_normalizeFormMethod: true,
-    v7_partialHydration: true,
-    v7_skipActionErrorRevalidation: true,
-  },
-});
+const router = createBrowserRouter(routes);
 
 // Dò backend là bản cũ hay mới ngay từ đầu (song song với việc tải code) để truy vấn đầu tiên không phải chờ
 void ensureCaps();
